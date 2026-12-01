@@ -4,6 +4,15 @@ All notable changes to `pushery/sovereign-ai-for-laravel` are documented here. T
 
 A release carries only the sections that have an entry, in this order: `### ⚠️ Breaking`, `### ✨ Added`, `### 🔧 Changed`, `### ⚡ Performance`, `### 🐛 Fixed`, `### 🔒 Security`, `### 🧹 Deprecated`, `### 🗑️ Removed` and `### 📚 Documentation`.
 
+## [0.2.0] - 2026-12-01
+
+### ✨ Added
+
+- **Melious as a provider, registered by default as `melious`.** Melious AI GmbH runs its inference only at the partners its data processing agreement lists, all in the European Union, and the package sends only to its one endpoint, `https://api.melious.ai/v1`; any other URL stops the boot. Put the key into `SOVEREIGN_AI_MELIOUS_KEY` and the default models of the account into `SOVEREIGN_AI_MELIOUS_MODEL` and `SOVEREIGN_AI_MELIOUS_EMBEDDINGS_MODEL`: Melious names its models only to a request with a key, so none ships, and structured output, tools and embeddings need their model under `sovereign-ai.melious.catalog`. A request that switches on a tool of the Melious platform, such as `web-search`, is refused before it is sent, and an account without balance ends in the `InsufficientCreditsException` that `laravel/ai` fails over on.
+
+  **Upgrade:** an application with an entry named `melious` of its own in `config/ai.php` removes `melious` from `sovereign-ai.providers.register`, since the name belongs to the package while it registers the cloud.
+- **Google Cloud as a further provider, held to its endpoints in the European Union.** An application adds `google` to `sovereign-ai.providers.register` and names the project, the location and the key file of a service account in `SOVEREIGN_AI_GOOGLE_PROJECT`, `SOVEREIGN_AI_GOOGLE_LOCATION` and `SOVEREIGN_AI_GOOGLE_CREDENTIALS`. Text, streaming, tools and structured output go through Google's OpenAI-compatible endpoint, embeddings through `predict`, and the access token of the service account stays in the cache, encrypted, until five minutes before it expires. The catalog places each model at the locations where Google serves it and keeps its processing in the Union, and a request to another pair is refused before it is sent, as is a request with `extra_body`, `web_search_options` or a tool that is not a function.
+
 ## [0.1.1] - 2026-11-26
 
 ### 📚 Documentation
@@ -21,6 +30,7 @@ A release carries only the sections that have an entry, in this order: `### ⚠�
 - **The tokens of a streamed answer.** A stream carries the input and output tokens of its cloud once it has ended, because the package asks both clouds for them with `stream_options`, which `laravel/ai` sends to an OpenAI-compatible provider only where its configuration names them.
 - **A classification refused before it is sent.** Neither cloud offers one: IONOS serves no route for it, and OVHcloud serves the route for none of its models. A classification on `ionos` or `ovhcloud` ends in `UnsupportedCapability`, with a model as without one, and nothing is sent.
 
-[Unreleased]: https://github.com/pushery/sovereign-ai-for-laravel/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/pushery/sovereign-ai-for-laravel/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/pushery/sovereign-ai-for-laravel/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/pushery/sovereign-ai-for-laravel/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/pushery/sovereign-ai-for-laravel/releases/tag/v0.1.0

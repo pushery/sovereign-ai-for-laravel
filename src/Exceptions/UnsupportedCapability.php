@@ -8,6 +8,7 @@ use Laravel\Ai\Exceptions\AiException;
 use Pushery\SovereignAi\Catalog\Capability;
 use Pushery\SovereignAi\Catalog\Model;
 use Pushery\SovereignAi\Cloud;
+use Pushery\SovereignAi\Google\Location;
 
 /**
  * A request needed something its model cannot do, and was not sent.
@@ -34,6 +35,69 @@ final class UnsupportedCapability extends AiException
         return new self(sprintf(
             '%s offers no classification, so the request was not sent. Ask one of its text models for structured output instead.',
             $cloud->label(),
+        ));
+    }
+
+    public static function transcription(Cloud $cloud): self
+    {
+        return new self(sprintf(
+            '%s offers no transcription through this package, so the request was not sent.',
+            $cloud->label(),
+        ));
+    }
+
+    /**
+     * Google does not say that its processing stays in the European Union for what the request
+     * carries: grounding with Google Search and other settings of its own travel there.
+     */
+    public static function outsideTheCommitment(Cloud $cloud, string $what): self
+    {
+        return new self(sprintf(
+            'The request to %s carries %s, for which Google does not say that its processing stays in the European Union, so it was not sent.',
+            $cloud->label(),
+            $what,
+        ));
+    }
+
+    /**
+     * A tool of the Melious platform searches or fetches the open web through services of its own.
+     */
+    public static function platformTool(Cloud $cloud, string $tool): self
+    {
+        return new self(sprintf(
+            'The request to %s switches on the platform tool [%s], which searches or fetches the open web through services of its own, so it was not sent. Give the agent a tool it runs itself.',
+            $cloud->label(),
+            $tool,
+        ));
+    }
+
+    /**
+     * Google serves the model elsewhere, or does not say that its processing at the location stays
+     * in the European Union.
+     */
+    public static function location(Cloud $cloud, Model $model, Location $location): self
+    {
+        return new self(sprintf(
+            'The model [%s] of %s is not served at [%s] with its processing in the European Union, so the request was not sent. It is: %s.',
+            $model->id,
+            $cloud->label(),
+            $location->value,
+            implode(', ', array_map(static fn (Location $place): string => $place->value, $model->locations ?? [])),
+        ));
+    }
+
+    /**
+     * Where Google processes a request to a model the catalog does not name is not known, whatever
+     * the request needs.
+     */
+    public static function unplacedModel(Cloud $cloud, string $model, Location $location): self
+    {
+        return new self(sprintf(
+            'The model [%s] is not in the catalog of %s, so where its processing at [%s] happens is not known, and the request was not sent. Name its capabilities and its locations under [sovereign-ai.%s.catalog], or pick a model from the catalog.',
+            $model,
+            $cloud->label(),
+            $location->value,
+            $cloud->value,
         ));
     }
 

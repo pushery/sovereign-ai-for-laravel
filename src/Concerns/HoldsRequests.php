@@ -6,12 +6,15 @@ namespace Pushery\SovereignAi\Concerns;
 
 use Closure;
 use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\Request;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Client\Response;
 use Laravel\Ai\Providers\Provider;
 use Override;
+use Pushery\SovereignAi\Cloud;
 use Pushery\SovereignAi\Exceptions\EndpointNotAllowed;
 use Pushery\SovereignAi\Exceptions\ProviderRequestFailed;
+use Pushery\SovereignAi\Exceptions\UnsupportedCapability;
 use Pushery\SovereignAi\SovereignAiProvider;
 
 /**
@@ -22,7 +25,8 @@ use Pushery\SovereignAi\SovereignAiProvider;
  *
  * Every request of an OpenAI-compatible gateway gets its client from client(), takes its base URL
  * from baseUrl() and runs inside withErrorHandling(), whose retry and failover read the statuses of
- * an overloaded cloud from overloadedStatusCodes(), so these methods are where it is held.
+ * an overloaded cloud from overloadedStatusCodes() and the codes of an exhausted balance from
+ * insufficientCreditCodes(), so these methods are where it is held.
  */
 trait HoldsRequests
 {
@@ -37,7 +41,7 @@ trait HoldsRequests
     {
         $configured = $provider->additionalConfiguration()['timeout'] ?? null;
 
-        return parent::client($provider, $timeout ?? (is_int($configured) && $configured >= 1 ? $configured : null))
+        $client = parent::client($provider, $timeout ?? (is_int($configured) && $configured >= 1 ? $configured : null))
             ->withoutRedirecting()
             ->afterResponse(static function (Response $response): Response {
                 if ($response->redirect()) {
@@ -46,6 +50,77 @@ trait HoldsRequests
 
                 return $response;
             });
+
+        if ($provider instanceof SovereignAiProvider && $provider->cloud() === Cloud::Google) {
+            $client->beforeSending(static function (Request $request): void {
+                self::holdToTheCommitment($request);
+            });
+        }
+
+        if ($provider instanceof SovereignAiProvider && $provider->cloud() === Cloud::Melious) {
+            $client->beforeSending(static function (Request $request): void {
+                self::refusePlatformTools($request);
+            });
+        }
+
+        return $client;
+    }
+
+    /**
+     * Refuse a request to Melious that switches on a tool of the Melious platform: a slug in
+     * `tools`, such as web-search or scrape-url, or `web_search_options`. Such a tool searches or
+     * fetches the open web through services of its own, and the answer carries what it found. Only
+     * a function the application runs passes. Read from the body about to be sent, so it holds
+     * whichever option or tool put it there.
+     *
+     * @throws UnsupportedCapability
+     */
+    private static function refusePlatformTools(Request $request): void
+    {
+        $body = json_decode($request->body(), true);
+        $body = is_array($body) ? $body : [];
+
+        if (array_key_exists('web_search_options', $body)) {
+            throw UnsupportedCapability::platformTool(Cloud::Melious, 'web_search_options');
+        }
+
+        foreach (is_array($body['tools'] ?? null) ? $body['tools'] : [] as $tool) {
+            if (is_array($tool) && ($tool['type'] ?? null) === 'function') {
+                continue;
+            }
+
+            $type = is_array($tool) ? ($tool['type'] ?? null) : $tool;
+
+            throw UnsupportedCapability::platformTool(Cloud::Melious, is_string($type) ? $type : get_debug_type($type));
+        }
+    }
+
+    /**
+     * Refuse a request to Google that carries what Google does not say it processes in the European
+     * Union: `extra_body`, where its own settings such as grounding with Google Search go,
+     * `web_search_options`, and a tool of another type than a function the application runs. Read
+     * from the body about to be sent, so it holds whichever option or tool put it there.
+     *
+     * @throws UnsupportedCapability
+     */
+    private static function holdToTheCommitment(Request $request): void
+    {
+        $body = json_decode($request->body(), true);
+        $body = is_array($body) ? $body : [];
+
+        foreach (['extra_body', 'web_search_options'] as $key) {
+            if (array_key_exists($key, $body)) {
+                throw UnsupportedCapability::outsideTheCommitment(Cloud::Google, "[{$key}]");
+            }
+        }
+
+        foreach (is_array($body['tools'] ?? null) ? $body['tools'] : [] as $tool) {
+            $type = is_array($tool) ? ($tool['type'] ?? null) : null;
+
+            if ($type !== 'function') {
+                throw UnsupportedCapability::outsideTheCommitment(Cloud::Google, sprintf('a tool of the type [%s]', is_string($type) ? $type : get_debug_type($type)));
+            }
+        }
     }
 
     /**
@@ -96,5 +171,18 @@ trait HoldsRequests
     protected function overloadedStatusCodes(): array
     {
         return [529, ...parent::overloadedStatusCodes()];
+    }
+
+    /**
+     * Melious answers an account without balance with 429, the type `billing_error` and the code
+     * `billing_insufficient_balance` or `insufficient_quota`, which is no throttle. Counted here, it
+     * becomes the exception `laravel/ai` fails over on at once, rather than a rate limit it retries.
+     *
+     * @return list<string>
+     */
+    #[Override]
+    protected function insufficientCreditCodes(): array
+    {
+        return ['billing_insufficient_balance', 'billing_error', ...parent::insufficientCreditCodes()];
     }
 }

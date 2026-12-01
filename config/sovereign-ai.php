@@ -9,8 +9,9 @@ return [
     | Sovereign AI for Laravel
     |--------------------------------------------------------------------------
     |
-    | IONOS AI Model Hub and OVHcloud AI Endpoints as providers of the Laravel AI
-    | SDK. Published to config/sovereign-ai.php with
+    | IONOS AI Model Hub, OVHcloud AI Endpoints, Melious and the endpoints of
+    | Google Cloud in the European Union as providers of the Laravel AI SDK.
+    | Published to config/sovereign-ai.php with
     | `php artisan vendor:publish --tag=sovereign-ai-config`.
     |
     | Read environment values with env() here and nowhere else. Outside a config
@@ -23,10 +24,11 @@ return [
 
         /*
         | The clouds registered in `ai.providers`, each under its own name. An
-        | application with a contract at only one of them removes the other, which
-        | leaves that name free. A name this package does not know stops the boot.
+        | application removes a cloud it has no contract with, which leaves that
+        | name free, and adds `google` to send to Google Cloud. A name this
+        | package does not know stops the boot.
         */
-        'register' => ['ionos', 'ovhcloud'],
+        'register' => ['ionos', 'ovhcloud', 'melious'],
 
         /*
         | A request that needs structured output, tool calls or embeddings from a
@@ -103,6 +105,76 @@ return [
         /*
         | Models the catalog does not name, or names with less than they can do
         | today, in the same form as for IONOS above.
+        */
+        'catalog' => [],
+    ],
+
+    /*
+    | Google Cloud (Gemini Enterprise Agent Platform), only through its
+    | endpoints in the European Union. Google keeps the processing of a
+    | request within the Union for the models and locations the catalog
+    | names; it is a company under US law, so this is processing in the EU,
+    | not a sovereign cloud. Registered only once `google` is added to
+    | `sovereign-ai.providers.register`.
+    |
+    | The project is the id of the Google Cloud project. The location is `eu`,
+    | the multi-region that serves Gemini 3 and later, or one of the regions
+    | europe-west1, europe-west3, europe-west4, europe-west8, europe-west9,
+    | europe-north1, europe-central2 and europe-southwest1, which serve
+    | Gemini 2.5; any other location stops the boot. The credentials are the
+    | path of the JSON key file of a service account with the role
+    | roles/aiplatform.user, which signs in for a token an hour.
+    */
+    'google' => [
+        'project' => env('SOVEREIGN_AI_GOOGLE_PROJECT'),
+        'location' => env('SOVEREIGN_AI_GOOGLE_LOCATION', 'eu'),
+        'credentials' => env('SOVEREIGN_AI_GOOGLE_CREDENTIALS'),
+        'models' => [
+            'text' => [
+                'default' => 'google/gemini-3.5-flash',
+            ],
+            'embeddings' => [
+                'default' => 'gemini-embedding-2',
+            ],
+        ],
+
+        /*
+        | Models the catalog does not name, each with its capabilities and the
+        | locations where Google serves it and keeps its processing in the
+        | Union, in one list. An entry without a location stops the boot.
+        |
+        |     'google/gemini-x' => ['structured_output', 'tools', 'eu'],
+        */
+        'catalog' => [],
+    ],
+
+    /*
+    | Melious, a company in Saarbrücken whose inference runs only at the
+    | partners its data processing agreement lists, all in the European
+    | Union. The key is an API key of a Melious account with that agreement
+    | in place. The URL must be the endpoint the package allows for Melious;
+    | any other value stops the boot. Melious names its models only to a
+    | request with a key, so no model ships for it: name the default models
+    | here or the model in the agent. A tool of the Melious platform, such as
+    | web-search, is refused before the request is sent.
+    */
+    'melious' => [
+        'key' => env('SOVEREIGN_AI_MELIOUS_KEY'),
+        'url' => 'https://api.melious.ai/v1',
+        'models' => [
+            'text' => [
+                'default' => is_string($model = env('SOVEREIGN_AI_MELIOUS_MODEL')) && trim($model) !== '' ? trim($model) : null,
+            ],
+            'embeddings' => [
+                'default' => is_string($model = env('SOVEREIGN_AI_MELIOUS_EMBEDDINGS_MODEL')) && trim($model) !== '' ? trim($model) : null,
+            ],
+        ],
+
+        /*
+        | The models of the account with their capabilities, in the same form as
+        | for IONOS above. The catalog of the package names none for Melious, so
+        | structured output, tool calls and embeddings need their model here
+        | while `refuse_unknown_models` is true.
         */
         'catalog' => [],
     ],

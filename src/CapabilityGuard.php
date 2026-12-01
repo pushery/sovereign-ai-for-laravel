@@ -12,11 +12,14 @@ use Laravel\Ai\Events\GeneratingEmbeddings;
 use Laravel\Ai\Events\PromptingAgent;
 use Pushery\SovereignAi\Catalog\Capability;
 use Pushery\SovereignAi\Catalog\Catalog;
+use Pushery\SovereignAi\Exceptions\EndpointNotAllowed;
 use Pushery\SovereignAi\Exceptions\UnsupportedCapability;
+use Pushery\SovereignAi\Google\Location;
 
 /**
- * Refuses a request to one of the two clouds whose model lacks what the request needs, before the
- * request is sent.
+ * Refuses a request to one of the clouds whose model lacks what the request needs, before the
+ * request is sent. A request to Google is refused as well where the catalog does not place its
+ * model at the location the provider sends to.
  *
  * It listens to the events `laravel/ai` dispatches right before it builds a request: an agent
  * prompted or streamed, and embeddings generated. An exception thrown here ends the call there,
@@ -27,6 +30,7 @@ final readonly class CapabilityGuard
     public function __construct(private Repository $config) {}
 
     /**
+     * @throws EndpointNotAllowed
      * @throws UnsupportedCapability
      */
     public function prompting(PromptingAgent $event): void
@@ -38,6 +42,14 @@ final readonly class CapabilityGuard
         }
 
         $catalog = Catalog::for($provider->cloud(), $this->config);
+        $location = $provider->location();
+
+        // Every prompt to Google, plain text included: where Google processes it depends on the
+        // model and the location.
+        if ($location instanceof Location) {
+            $catalog->assertServedAt($event->prompt->model, $location);
+        }
+
         $agent = $event->prompt->agent;
 
         if ($agent instanceof HasStructuredOutput) {
@@ -67,7 +79,14 @@ final readonly class CapabilityGuard
     public function embedding(GeneratingEmbeddings $event): void
     {
         if ($event->provider instanceof SovereignAiProvider) {
-            Catalog::for($event->provider->cloud(), $this->config)->assertSupports($event->model, Capability::Embeddings);
+            $catalog = Catalog::for($event->provider->cloud(), $this->config);
+            $location = $event->provider->location();
+
+            if ($location instanceof Location) {
+                $catalog->assertServedAt($event->model, $location);
+            }
+
+            $catalog->assertSupports($event->model, Capability::Embeddings);
         }
     }
 }
