@@ -6,6 +6,7 @@ namespace Pushery\SovereignAi\Exceptions;
 
 use InvalidArgumentException;
 use Pushery\SovereignAi\Cloud;
+use Pushery\SovereignAi\Google\Location;
 
 /**
  * A provider of this package was configured in a way that could send a request somewhere other
@@ -23,8 +24,38 @@ final class EndpointNotAllowed extends InvalidArgumentException
             $provider,
             is_string($url) ? $url : get_debug_type($url),
             $cloud->label(),
-            implode(', ', $cloud->endpoints()),
+            $cloud === Cloud::Google
+                ? 'https://<host>/v1/projects/<project>/locations/<location>/endpoints/openapi, at one of the locations '.self::locations().' on its own host'
+                : implode(', ', $cloud->endpoints()),
         ));
+    }
+
+    /**
+     * @param  mixed  $project  the project as the configuration holds it, which a host may write as any type
+     */
+    public static function googleProject(mixed $project): self
+    {
+        return new self(sprintf(
+            'The setting [sovereign-ai.google.project] is [%s], which is not the id of a Google Cloud project: six to thirty lowercase letters, digits and hyphens, starting with a letter.',
+            is_string($project) ? $project : get_debug_type($project),
+        ));
+    }
+
+    /**
+     * @param  mixed  $location  the location as the configuration holds it, which a host may write as any type
+     */
+    public static function googleLocation(mixed $location): self
+    {
+        return new self(sprintf(
+            'The setting [sovereign-ai.google.location] is [%s], which is not a location of Google in the European Union this package allows. Allowed: %s. The global endpoint, London and Zurich are not among them.',
+            is_string($location) ? $location : get_debug_type($location),
+            self::locations(),
+        ));
+    }
+
+    private static function locations(): string
+    {
+        return implode(', ', array_map(static fn (Location $location): string => $location->value, Location::cases()));
     }
 
     /**

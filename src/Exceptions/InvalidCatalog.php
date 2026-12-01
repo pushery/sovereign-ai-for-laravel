@@ -7,6 +7,7 @@ namespace Pushery\SovereignAi\Exceptions;
 use InvalidArgumentException;
 use Pushery\SovereignAi\Catalog\Capability;
 use Pushery\SovereignAi\Cloud;
+use Pushery\SovereignAi\Google\Location;
 
 /**
  * The models an application added under `sovereign-ai.<cloud>.catalog` cannot be read as the id of
@@ -70,6 +71,21 @@ final class InvalidCatalog extends InvalidArgumentException
             self::describe($name),
             $model,
             self::known(),
+        ));
+    }
+
+    /**
+     * A model of Google is placed by the locations its entry names beside its capabilities, so an
+     * entry that names none would leave the location of its processing unknown.
+     */
+    public static function noLocation(Cloud $cloud, string $model): self
+    {
+        return new self(sprintf(
+            'The setting [sovereign-ai.%s.catalog] of %s names no location for the model [%s]. Name each location in the European Union where Google serves the model and keeps its processing in the Union, beside its capabilities. Known locations: %s.',
+            $cloud->value,
+            $cloud->label(),
+            $model,
+            implode(', ', array_map(static fn (Location $location): string => $location->value, Location::cases())),
         ));
     }
 

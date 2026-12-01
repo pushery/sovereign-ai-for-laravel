@@ -8,6 +8,7 @@ use Illuminate\Contracts\Config\Repository;
 use Pushery\SovereignAi\Catalog\Catalog;
 use Pushery\SovereignAi\Exceptions\EndpointNotAllowed;
 use Pushery\SovereignAi\Exceptions\InvalidCatalog;
+use Pushery\SovereignAi\Google\Location;
 
 /**
  * Writes the providers of this package into `ai.providers`, and checks every entry that uses one of
@@ -35,8 +36,9 @@ final readonly class Registration
 
             $shipped = array_filter([
                 'driver' => $cloud->value,
-                'url' => $settings['url'] ?? $cloud->endpoints()[0],
+                'url' => $settings['url'] ?? ($cloud === Cloud::Google ? $this->googleUrl($settings) : $cloud->endpoints()[0]),
                 'key' => $settings['key'] ?? null,
+                'credentials' => $cloud === Cloud::Google ? ($settings['credentials'] ?? null) : null,
                 'models' => $settings['models'] ?? null,
                 'timeout' => is_int($timeout) && $timeout >= 1 ? $timeout : null,
                 'stream_options' => ['include_usage' => true],
@@ -46,6 +48,20 @@ final readonly class Registration
 
             $this->config->set("ai.providers.{$cloud->value}", array_replace($shipped, is_array($existing) ? $existing : []));
         }
+    }
+
+    /**
+     * The OpenAI-compatible URL of the project and the location under `sovereign-ai.google`, or
+     * null where either is not of a form this package allows, which verify() then refuses by name.
+     *
+     * @param  array<array-key, mixed>  $settings
+     */
+    private function googleUrl(array $settings): ?string
+    {
+        $location = is_string($settings['location'] ?? null) ? Location::tryFrom($settings['location']) : null;
+        $project = $settings['project'] ?? null;
+
+        return $location instanceof Location && is_string($project) && Location::isProject($project) ? $location->openAiUrl($project) : null;
     }
 
     /**
@@ -78,6 +94,21 @@ final readonly class Registration
         foreach (is_array($register) ? $register : [] as $name) {
             if (! is_string($name) || Cloud::tryFrom($name) === null) {
                 throw EndpointNotAllowed::unknownCloud($name);
+            }
+        }
+
+        // A registered Google without a URL of its own builds it from the project and the location,
+        // so a wrong one of the two is named here rather than as a URL nobody wrote.
+        if (in_array(Cloud::Google, $this->clouds(), true) && $this->config->get('sovereign-ai.google.url') === null) {
+            $project = $this->config->get('sovereign-ai.google.project');
+            $location = $this->config->get('sovereign-ai.google.location');
+
+            if (! Location::isProject($project)) {
+                throw EndpointNotAllowed::googleProject($project);
+            }
+
+            if (! is_string($location) || Location::tryFrom($location) === null) {
+                throw EndpointNotAllowed::googleLocation($location);
             }
         }
 

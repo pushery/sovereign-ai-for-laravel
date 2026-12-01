@@ -37,6 +37,9 @@ Set the key of each cloud the application uses:
 ```dotenv
 SOVEREIGN_AI_IONOS_KEY=
 SOVEREIGN_AI_OVHCLOUD_KEY=
+SOVEREIGN_AI_MELIOUS_KEY=
+SOVEREIGN_AI_MELIOUS_MODEL=
+SOVEREIGN_AI_MELIOUS_EMBEDDINGS_MODEL=
 ```
 
 Publish the configuration file, with the umbrella tag or with its own:
@@ -51,18 +54,29 @@ migrations, routes, views or translations.
 
 ### 3. Apply the package
 
-The package registers two providers of `laravel/ai`: `ionos` for the IONOS AI Model Hub and
-`ovhcloud` for OVHcloud AI Endpoints. Pass one of the names as the `provider` of a prompt, or
-both as a list to fall over from the first to the second when the first is rate limited, out of
+The package registers three providers of `laravel/ai`: `ionos` for the IONOS AI Model Hub,
+`ovhcloud` for OVHcloud AI Endpoints and `melious` for Melious. Pass one of the names as the
+`provider` of a prompt, or several as a list to fall over to the next when one is rate limited, out of
 credits or quota, overloaded, or cannot be reached because the connection is refused or times
 out. Name a model with `model`, or leave it out to use the default model of the provider.
 Embeddings come from `Laravel\Ai\Ai::embeddingProvider('ionos')->embeddings([...])`.
 
+Melious names its models only to a request with a key, so no model of it ships: set
+`SOVEREIGN_AI_MELIOUS_MODEL` and `SOVEREIGN_AI_MELIOUS_EMBEDDINGS_MODEL` to models of the account,
+and list a model under `sovereign-ai.melious.catalog` before it is asked for structured output,
+tools or embeddings.
+
+Google Cloud is the provider `google`, registered only once `google` is in
+`sovereign-ai.providers.register`, with `SOVEREIGN_AI_GOOGLE_PROJECT`, `SOVEREIGN_AI_GOOGLE_LOCATION`
+and `SOVEREIGN_AI_GOOGLE_CREDENTIALS` (the path of the JSON key file of a service account). Pick a
+model the catalog places at that location: `google/gemini-3.5-flash` and `gemini-embedding-2` at
+`eu`, `google/gemini-2.5-flash` and `gemini-embedding-001` at a region such as `europe-west4`.
+
 Before a request that needs structured output, tools or embeddings, the package checks its model
 against a catalog and throws `Pushery\SovereignAi\Exceptions\UnsupportedCapability` when the
 model lacks the capability. Pick a model the documentation lists with the capability, or name the
-model with its capabilities under `sovereign-ai.ionos.catalog` or `sovereign-ai.ovhcloud.catalog`
-when the application knows it can do more than the catalog says. An entry there is the model id
+model with its capabilities under `sovereign-ai.ionos.catalog`, `sovereign-ai.ovhcloud.catalog`
+or `sovereign-ai.melious.catalog` when the application knows it can do more than the catalog says. An entry there is the model id
 with a list of `structured_output`, `tools` and `embeddings`; an entry the package cannot read
 stops the boot with `Pushery\SovereignAi\Exceptions\InvalidCatalog`.
 
@@ -84,12 +98,18 @@ $vectors = Ai::embeddingProvider('ovhcloud')->embeddings(['Invoice 2026-114 is o
 
 ## Anti-Patterns
 
-- Pointing `ai.providers.ionos.url` or `ai.providers.ovhcloud.url` at another address, such as a
-  proxy: the package stops the boot with `EndpointNotAllowed`. Only the endpoints listed in the
+- Pointing `ai.providers.ionos.url`, `ai.providers.ovhcloud.url` or `ai.providers.melious.url` at
+  another address, such as a proxy: the package stops the boot with `EndpointNotAllowed`. Only the endpoints listed in the
   documentation are accepted.
-- Defining an entry named `ionos` or `ovhcloud` in `config/ai.php` with the `openai-compatible`
-  driver: the names belong to the package while it registers them. Use the drivers `ionos` and
-  `ovhcloud`, or remove the cloud from `sovereign-ai.providers.register`.
+- Sending `extra_body`, `web_search_options` or a tool that is not a function to `google`: the
+  package refuses the request before it is sent, because Google does not keep their processing in
+  the European Union.
+- Sending a tool slug such as `web-search`, a tool that is not a function, or `web_search_options`
+  to `melious`: the package refuses the request before it is sent, because a tool of the Melious
+  platform searches or fetches the open web through services of its own.
+- Defining an entry named `ionos`, `ovhcloud` or `melious` in `config/ai.php` with the
+  `openai-compatible` driver: the names belong to the package while it registers them. Use the
+  drivers of the same names, or remove the cloud from `sovereign-ai.providers.register`.
 - Sending an agent with a schema to a model whose structured output the catalog does not list,
   and catching the exception to retry elsewhere: choose a model with the capability instead.
 - Reading cache or reasoning tokens from the usage to bill a customer: neither cloud reports

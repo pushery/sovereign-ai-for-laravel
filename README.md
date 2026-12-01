@@ -17,7 +17,7 @@
 [![PHPStan: level 10](https://img.shields.io/badge/PHPStan-10-blue.svg)](https://phpstan.org)
 [![Code style: Pint](https://img.shields.io/badge/code%20style-pint-orange.svg)](https://laravel.com/docs/pint)
 
-IONOS AI Model Hub and OVHcloud AI Endpoints as providers for the Laravel AI SDK, held to endpoints in the EU, with a model catalog and token usage.
+IONOS AI Model Hub, OVHcloud AI Endpoints and Melious as providers for the Laravel AI SDK, held to endpoints in the EU, with a model catalog and token usage.
 
 ## Documentation
 
@@ -50,6 +50,7 @@ the clouds you use into `.env`:
 ```dotenv
 SOVEREIGN_AI_IONOS_KEY=
 SOVEREIGN_AI_OVHCLOUD_KEY=
+SOVEREIGN_AI_MELIOUS_KEY=
 ```
 
 ## Configuration
@@ -66,8 +67,8 @@ The package ships no migrations, routes or views.
 
 ## Usage
 
-The package registers two providers of the Laravel AI SDK, `ionos` (IONOS AI Model Hub) and
-`ovhcloud` (OVHcloud AI Endpoints). Every agent can use them:
+The package registers three providers of the Laravel AI SDK, `ionos` (IONOS AI Model Hub),
+`ovhcloud` (OVHcloud AI Endpoints) and `melious` (Melious). Every agent can use them:
 
 ```php
 use function Laravel\Ai\agent;
@@ -79,13 +80,25 @@ $response->usage->inputTokens;
 ```
 
 Each request goes only to an endpoint the package lists for its cloud,
-`https://openai.inference.de-txl.ionos.com/v1` and `https://oai.endpoints.kepler.ai.cloud.ovh.net/v1`;
-any other URL stops the boot. A request with a JSON schema, tools or embeddings is refused before
+`https://openai.inference.de-txl.ionos.com/v1`, `https://oai.endpoints.kepler.ai.cloud.ovh.net/v1`
+and `https://api.melious.ai/v1`; any other URL stops the boot. A request with a JSON schema, tools or embeddings is refused before
 it is sent when the catalog does not list that capability for its model, and an error from a cloud
 names the provider and the cause. The
 [documentation](https://docs.pushery.com/sovereign-ai-for-laravel/) covers the model catalog,
-the errors, the token usage, the configuration, and what both clouds state about data processing
+the errors, the token usage, the configuration, and what the clouds state about data processing
 and training.
+
+Melious names its models only to a request with a key, so no model of Melious ships: set
+`SOVEREIGN_AI_MELIOUS_MODEL` and `SOVEREIGN_AI_MELIOUS_EMBEDDINGS_MODEL` to models of the account,
+and list a model with its capabilities under `sovereign-ai.melious.catalog` before you ask it for
+structured output, tools or embeddings. A request that switches on a tool of the Melious
+platform, such as `web-search`, is refused before it is sent.
+
+Google Cloud, through Gemini Enterprise Agent Platform, is a fourth provider, `google`, for an
+application that adds it to `sovereign-ai.providers.register` with a project, a location in the
+European Union and the key file of a service account. Its requests go only to Google's endpoints
+in the Union, and a model at a location where Google does not keep its processing there is
+refused before anything is sent.
 
 ## Testing
 

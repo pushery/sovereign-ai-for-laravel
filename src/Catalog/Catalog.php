@@ -8,6 +8,7 @@ use Illuminate\Contracts\Config\Repository;
 use Pushery\SovereignAi\Cloud;
 use Pushery\SovereignAi\Exceptions\InvalidCatalog;
 use Pushery\SovereignAi\Exceptions\UnsupportedCapability;
+use Pushery\SovereignAi\Google\Location;
 
 /**
  * The models of one cloud with what each can do: the ones the package ships, and the ones the
@@ -61,8 +62,20 @@ final readonly class Catalog
             }
 
             $capabilities = [];
+            $locations = [];
 
             foreach ($names as $name) {
+                // A model of Google names its locations in the same list as its capabilities.
+                $location = $cloud === Cloud::Google && is_string($name) ? Location::tryFrom($name) : null;
+
+                if ($location instanceof Location) {
+                    if (! in_array($location, $locations, true)) {
+                        $locations[] = $location;
+                    }
+
+                    continue;
+                }
+
                 $capability = is_string($name) ? Capability::tryFrom($name) : null;
 
                 if (! $capability instanceof Capability) {
@@ -74,7 +87,11 @@ final readonly class Catalog
                 }
             }
 
-            $models[$id] = new Model($id, $capabilities, 'config');
+            if ($cloud === Cloud::Google && $locations === []) {
+                throw InvalidCatalog::noLocation($cloud, $id);
+            }
+
+            $models[$id] = new Model($id, $capabilities, 'config', $cloud === Cloud::Google ? $locations : null);
         }
 
         return new self($cloud, $models, $config->get('sovereign-ai.providers.refuse_unknown_models') !== false);
@@ -108,6 +125,30 @@ final readonly class Catalog
 
         if (! $entry->supports($capability)) {
             throw UnsupportedCapability::missing($this->cloud, $entry, $capability);
+        }
+    }
+
+    /**
+     * Refuse a request to a model at a location where the catalog does not place it, before it is
+     * sent: Google does not serve the model there, or does not say that its processing there stays
+     * in the European Union.
+     *
+     * A model the catalog does not name is refused whatever
+     * `sovereign-ai.providers.refuse_unknown_models` says, because where its processing happens is
+     * not known.
+     *
+     * @throws UnsupportedCapability
+     */
+    public function assertServedAt(string $model, Location $location): void
+    {
+        $entry = $this->model($model);
+
+        if (! $entry instanceof Model) {
+            throw UnsupportedCapability::unplacedModel($this->cloud, $model, $location);
+        }
+
+        if (! $entry->servedAt($location)) {
+            throw UnsupportedCapability::location($this->cloud, $entry, $location);
         }
     }
 }

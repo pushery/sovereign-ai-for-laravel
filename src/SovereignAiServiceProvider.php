@@ -14,6 +14,7 @@ use Laravel\Ai\Events\GeneratingEmbeddings;
 use Laravel\Ai\Events\PromptingAgent;
 use Laravel\Ai\Events\StreamingAgent;
 use Override;
+use Pushery\SovereignAi\Google\AccessTokens;
 
 final class SovereignAiServiceProvider extends ServiceProvider
 {
@@ -39,10 +40,15 @@ final class SovereignAiServiceProvider extends ServiceProvider
     {
         // One driver per cloud, each building `laravel/ai`'s OpenAI-compatible provider with the
         // gateways that hold its requests. The manager binds a driver's closure to itself, so the
-        // closure is not static.
+        // closure is not static. Only a provider of Google signs in with a token, so only it is
+        // handed the cache and the encrypter AccessTokens keeps its tokens with.
         $this->callAfterResolving(AiManager::class, static function (AiManager $manager): void {
             foreach (Cloud::cases() as $cloud) {
-                $manager->extend($cloud->value, fn (Container $app, array $config): SovereignAiProvider => new SovereignAiProvider($config, $app->make(Dispatcher::class)));
+                $manager->extend($cloud->value, fn (Container $app, array $config): SovereignAiProvider => new SovereignAiProvider(
+                    $config,
+                    $app->make(Dispatcher::class),
+                    $cloud === Cloud::Google ? $app->make(AccessTokens::class) : null,
+                ));
             }
         });
 
