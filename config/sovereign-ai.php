@@ -153,10 +153,11 @@ return [
     | partners its data processing agreement lists, all in the European
     | Union. The key is an API key of a Melious account with that agreement
     | in place. The URL must be the endpoint the package allows for Melious;
-    | any other value stops the boot. Melious names its models only to a
-    | request with a key, so no model ships for it: name the default models
-    | here or the model in the agent. A tool of the Melious platform, such as
-    | web-search, is refused before the request is sent.
+    | any other value stops the boot. The catalog holds the models Melious
+    | listed on 2026-12-01, and the package names no default model for it:
+    | name the default models here or the model in the agent. A tool of the
+    | Melious platform, such as web-search, is refused before the request is
+    | sent.
     */
     'melious' => [
         'key' => env('SOVEREIGN_AI_MELIOUS_KEY'),
@@ -171,10 +172,12 @@ return [
         ],
 
         /*
-        | The models of the account with their capabilities, in the same form as
-        | for IONOS above. The catalog of the package names none for Melious, so
-        | structured output, tool calls and embeddings need their model here
-        | while `refuse_unknown_models` is true.
+        | Models the catalog does not name, or names with less than they can do
+        | today, in the same form as for IONOS above. Melious lists its models
+        | with their capabilities on its public hub (melious.ai/hub/models) and
+        | its pricing page; only `json_schema` needs the key, in the `_meta` of
+        | its model list. A model named with `:speed`, `:price` or `:eco` reads
+        | the entry of the model without the suffix unless it has one of its own.
         */
         'catalog' => [],
     ],

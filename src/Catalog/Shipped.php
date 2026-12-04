@@ -9,25 +9,63 @@ use Pushery\SovereignAi\Google\Location;
 
 /**
  * The models the package knows, as the clouds' own documentation described them on the day in
- * RETRIEVED. A capability is listed only where that documentation states it for the model.
+ * RETRIEVED, OVHCLOUD_RETRIEVED, MELIOUS_RETRIEVED and GOOGLE_RETRIEVED. A capability is listed only
+ * where that documentation states it for the model, and is left out where a request against the
+ * cloud's API showed the model not doing what it states.
  *
  * IONOS states tool calls on each model page and structured output for no model in general ("Which
  * formats a model supports is model-specific"); its only example of a JSON schema is the one on the
  * page of Llama 3.3 70B. OVHcloud states both for every model in its catalog API, in
  * `response_format` and `function_calling`, and the list here holds the models that API marked as
- * available. IONOS removes `sentence-transformers/paraphrase-multilingual-mpnet-base-v2` on
- * 2026-11-30, with `BAAI/bge-m3` as its successor, so it is left out.
+ * available. OVHcloud states tool calls for `Olala-v1.0-summarise` as well, and it answered a
+ * request with a tool without calling it, so the catalog holds structured output alone for it.
+ * OVHcloud states structured output for `qwen3.6-35b-a3b` as well, and it answered most requests
+ * against a schema with no JSON, so the catalog holds tool calls alone for it. The same holds for
+ * `Qwen3.5-9B` and `qwen3-vl-30b-a3b`, which answered two requests against a schema in a row with
+ * an empty object.
+ * Melious lists its models on a public hub and states `json_schema` in the `_meta` of its model
+ * list, which needs an API key. IONOS removes `sentence-transformers/paraphrase-multilingual-mpnet-base-v2` on 2026-11-30,
+ * with `BAAI/bge-m3` as its successor, so it is left out.
+ *
+ * Beside the catalog, transcription() names the speech models of each cloud, imageReaders() the
+ * models that write out the text of an image, and unusable() the models a cloud lists that the
+ * package sends no request to, each with the reason. Together the four name every model a cloud
+ * lists.
  */
 final class Shipped
 {
     /**
-     * The day the documentation behind this list was read.
+     * The day the documentation behind the models of IONOS was read.
      */
     public const string RETRIEVED = '2026-11-11';
+
+    /**
+     * The day the catalog API of OVHcloud was read.
+     */
+    public const string OVHCLOUD_RETRIEVED = '2026-12-01';
+
+    /**
+     * The day the list of the models IONOS serves was read again, beside the capabilities of
+     * RETRIEVED. Its speech, reranking and image models come from that reading.
+     */
+    public const string IONOS_LIST_RETRIEVED = '2026-12-01';
+
+    /**
+     * The day the model list of Melious was read, with the `_meta` of each model.
+     */
+    public const string MELIOUS_RETRIEVED = '2026-12-01';
 
     private const string IONOS = 'https://docs.ionos.com/cloud/ai/ai-model-hub/models/';
 
     private const string OVHCLOUD = 'https://catalog.endpoints.ai.ovh.net/rest/v1/models_v2';
+
+    private const string MELIOUS = 'https://api.melious.ai/v1/models?include_meta=true';
+
+    /**
+     * What laravel/ai offers a provider that speaks the API of OpenAI: text, embeddings, transcription
+     * and classification. A model for anything else answers on a route the package never calls.
+     */
+    private const string NOT_OFFERED = ', which laravel/ai does not offer for a provider that speaks the API of OpenAI';
 
     /**
      * The day the documentation behind the models of Google was read.
@@ -45,10 +83,75 @@ final class Shipped
             Cloud::Ionos => self::ionos(),
             Cloud::OvhCloud => self::ovhCloud(),
             Cloud::Google => self::google(),
-            // Melious names its models and what each can do only to a request with an API key
-            // (`GET /v1/models?include_meta=true`), and its documentation keeps no list, so none
-            // ships here: an application lists the models it uses under `sovereign-ai.melious.catalog`.
-            Cloud::Melious => [],
+            Cloud::Melious => self::melious(),
+        };
+    }
+
+    /**
+     * The speech models of a cloud, which take a recording and answer with its text. The package
+     * hands a transcription to any of them; Google takes none through this package.
+     *
+     * @return list<string>
+     */
+    public static function transcription(Cloud $cloud): array
+    {
+        return match ($cloud) {
+            Cloud::Ionos => ['openai/whisper-large-v3'],
+            Cloud::OvhCloud => ['whisper-large-v3', 'whisper-large-v3-turbo'],
+            Cloud::Melious => ['faster-whisper-large-v3', 'whisper-large-v3', 'whisper-large-v3-turbo'],
+            Cloud::Google => [],
+        };
+    }
+
+    /**
+     * The models of a cloud that write out the text of an image, and answer a prompt only with an
+     * image beside it. The package sends a prompt with an image attachment to them as to any text
+     * model, so a request without one reaches the cloud and is answered with its error.
+     * `unlimited-ocr-2` of Melious writes the text out for the prompt `Free OCR.`, block by block
+     * with its place on the page.
+     *
+     * @return list<string>
+     */
+    public static function imageReaders(Cloud $cloud): array
+    {
+        return match ($cloud) {
+            Cloud::Melious => ['unlimited-ocr-2'],
+            Cloud::Ionos, Cloud::OvhCloud, Cloud::Google => [],
+        };
+    }
+
+    /**
+     * The models a cloud lists that the package sends no request to, each with the reason.
+     *
+     * @return array<string, string>
+     */
+    public static function unusable(Cloud $cloud): array
+    {
+        return match ($cloud) {
+            Cloud::Ionos => [
+                'Qwen/Qwen3-VL-Reranker-8B' => 'reranking'.self::NOT_OFFERED,
+                'black-forest-labs/FLUX.2-klein-4B' => 'image generation'.self::NOT_OFFERED,
+                'black-forest-labs/FLUX.1-schnell' => 'image generation'.self::NOT_OFFERED.', retired by IONOS on 2026-11-30',
+                'sentence-transformers/paraphrase-multilingual-mpnet-base-v2' => 'retired by IONOS on 2026-11-30 with `BAAI/bge-m3` as its successor, so the catalog leaves it out',
+            ],
+            Cloud::OvhCloud => [
+                'Olala-v1.0-translate' => 'a translation that needs a `source_language` field of its own, which a request of laravel/ai does not send',
+                'solaria-3' => 'speech served by the API of Gladia under `/gladia` rather than the API of OpenAI under `/v1`, which the package sends to',
+                'clef-flash' => 'a decision, a classification the package refuses before it is sent',
+                'nvr-tts-de-de' => 'text to speech'.self::NOT_OFFERED,
+                'nvr-tts-en-us' => 'text to speech'.self::NOT_OFFERED,
+                'nvr-tts-es-es' => 'text to speech'.self::NOT_OFFERED,
+                'nvr-tts-it-it' => 'text to speech'.self::NOT_OFFERED,
+            ],
+            Cloud::Melious => [
+                'flux-2-dev' => 'image generation'.self::NOT_OFFERED,
+                'flux-2-klein-4b' => 'image generation'.self::NOT_OFFERED,
+                'flux-2-klein-9b' => 'image generation'.self::NOT_OFFERED,
+                'clef' => 'a decision, a classification the package refuses before it is sent',
+                'clef-flash' => 'a decision, a classification the package refuses before it is sent',
+                'qwen3-reranker-4b' => 'reranking'.self::NOT_OFFERED,
+            ],
+            Cloud::Google => [],
         };
     }
 
@@ -85,12 +188,67 @@ final class Shipped
             new Model('gpt-oss-20b', $both, self::OVHCLOUD),
             new Model('Mistral-Small-3.2-24B-Instruct-2506', $both, self::OVHCLOUD),
             new Model('Qwen3.5-397B-A17B', $both, self::OVHCLOUD),
-            new Model('Qwen3.5-9B', $both, self::OVHCLOUD),
+            new Model('Qwen3.5-9B', [Capability::Tools], self::OVHCLOUD),
             new Model('Qwen3.8-27B', $both, self::OVHCLOUD),
+            new Model('qwen3.6-35b-a3b', [Capability::Tools], self::OVHCLOUD),
+            new Model('qwen3-vl-30b-a3b', [Capability::Tools], self::OVHCLOUD),
+            new Model('DeepSeek-V4.1-Flash-1017', $both, self::OVHCLOUD),
+            new Model('gemma-4-26b-a4b', $both, self::OVHCLOUD),
+            new Model('laguna-xs-2.1', $both, self::OVHCLOUD),
+            new Model('nemotron3-nano-30b', $both, self::OVHCLOUD),
+            new Model('nemotron3-omni-30b', $both, self::OVHCLOUD),
+            new Model('Olala-v1.0-mini-7A1B', $both, self::OVHCLOUD),
+            new Model('Olala-v1.0-summarise', [Capability::StructuredOutput], self::OVHCLOUD),
             new Model('Qwen3Guard-Gen-0.6B', [], self::OVHCLOUD),
             new Model('Qwen3Guard-Gen-8B', [], self::OVHCLOUD),
             new Model('bge-m3', [Capability::Embeddings], self::OVHCLOUD),
             new Model('Qwen3-Embedding-8B', [Capability::Embeddings], self::OVHCLOUD),
+        ];
+    }
+
+    /**
+     * The models of Melious as its model list described them on the day in MELIOUS_RETRIEVED: a model
+     * of the type `chat` with `json_schema` and `function_calling` among its capabilities, the one of
+     * the type `guardrail` as a text model without either, and the models of the type `embeddings`.
+     *
+     * @return list<Model>
+     */
+    private static function melious(): array
+    {
+        $both = [Capability::StructuredOutput, Capability::Tools];
+        $embeddings = [Capability::Embeddings];
+
+        return [
+            new Model('deepseek-v4-flash-0731', $both, self::MELIOUS),
+            new Model('deepseek-v4.1-flash', $both, self::MELIOUS),
+            new Model('deepseek-v4.1-flash-1017', $both, self::MELIOUS),
+            new Model('gemma-4-26b-a4b', $both, self::MELIOUS),
+            new Model('gemma-4-31b', $both, self::MELIOUS),
+            new Model('llama-3.3-70b-instruct', $both, self::MELIOUS),
+            new Model('mistral-small-3.2-24b-instruct', $both, self::MELIOUS),
+            new Model('mistral-small-4-119b-instruct', $both, self::MELIOUS),
+            new Model('kimi-k2.6', $both, self::MELIOUS),
+            new Model('kimi-k2.7-code', $both, self::MELIOUS),
+            new Model('gpt-oss-120b', $both, self::MELIOUS),
+            new Model('gpt-oss-20b', $both, self::MELIOUS),
+            new Model('qwen3-235b-a22b-instruct', $both, self::MELIOUS),
+            new Model('qwen3-coder-next', $both, self::MELIOUS),
+            new Model('qwen3.5-122b-a10b', $both, self::MELIOUS),
+            new Model('qwen3.5-397b-a17b', $both, self::MELIOUS),
+            new Model('qwen3.5-9b', $both, self::MELIOUS),
+            new Model('qwen3.6-27b', $both, self::MELIOUS),
+            new Model('qwen3.6-35b-a3b', $both, self::MELIOUS),
+            new Model('qwen3.8-27b', $both, self::MELIOUS),
+            new Model('qwen3.8-max', $both, self::MELIOUS),
+            new Model('apertus-70b', $both, self::MELIOUS),
+            new Model('glm-5.3', $both, self::MELIOUS),
+            new Model('glm-5.3-flash', $both, self::MELIOUS),
+            new Model('qwen3guard-gen-8b', [], self::MELIOUS),
+            new Model('bge-m3', $embeddings, self::MELIOUS),
+            new Model('bge-multilingual-gemma2', $embeddings, self::MELIOUS),
+            new Model('multilingual-e5-large', $embeddings, self::MELIOUS),
+            new Model('multilingual-e5-large-instruct', $embeddings, self::MELIOUS),
+            new Model('qwen3-embedding-8b', $embeddings, self::MELIOUS),
         ];
     }
 
