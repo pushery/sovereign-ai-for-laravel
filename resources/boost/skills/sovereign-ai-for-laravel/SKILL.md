@@ -61,10 +61,12 @@ credits or quota, overloaded, or cannot be reached because the connection is ref
 out. Name a model with `model`, or leave it out to use the default model of the provider.
 Embeddings come from `Laravel\Ai\Ai::embeddingProvider('ionos')->embeddings([...])`.
 
-Melious names its models only to a request with a key, so no model of it ships: set
-`SOVEREIGN_AI_MELIOUS_MODEL` and `SOVEREIGN_AI_MELIOUS_EMBEDDINGS_MODEL` to models of the account,
-and list a model under `sovereign-ai.melious.catalog` before it is asked for structured output,
-tools or embeddings.
+The catalog holds the models Melious listed on 2026-12-01, and no default model of Melious ships:
+set `SOVEREIGN_AI_MELIOUS_MODEL` and `SOVEREIGN_AI_MELIOUS_EMBEDDINGS_MODEL`. A model Melious lists
+only later goes under `sovereign-ai.melious.catalog` before it is asked for structured output, tools
+or embeddings. A model named with a routing suffix of Melious (`:speed`, `:price`, `:eco`) is looked
+up without it. A model that reasons before it answers can need more than the 60 seconds a prompt
+gets: give its agent `#[Timeout(180)]` or pass `timeout:` to `prompt()`.
 
 Google Cloud is the provider `google`, registered only once `google` is in
 `sovereign-ai.providers.register`, with `SOVEREIGN_AI_GOOGLE_PROJECT`, `SOVEREIGN_AI_GOOGLE_LOCATION`

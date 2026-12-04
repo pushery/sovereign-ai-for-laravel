@@ -97,9 +97,24 @@ final readonly class Catalog
         return new self($cloud, $models, $config->get('sovereign-ai.providers.refuse_unknown_models') !== false);
     }
 
+    /**
+     * The entry of a model, or null where the catalog names none.
+     *
+     * Melious steers the routing of a request with a suffix on the model: `:speed`, `:price` or
+     * `:eco`. The model behind it is the same, so such an id reads the entry of the model without
+     * the suffix where it has no entry of its own. The request still names the suffix.
+     */
     public function model(string $id): ?Model
     {
-        return $this->models[$id] ?? null;
+        if (isset($this->models[$id])) {
+            return $this->models[$id];
+        }
+
+        if ($this->cloud === Cloud::Melious && preg_match('/^(.+):(?:speed|price|eco)$/D', $id, $routed) === 1) {
+            return $this->models[$routed[1]] ?? null;
+        }
+
+        return null;
     }
 
     /**

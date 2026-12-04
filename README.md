@@ -88,9 +88,9 @@ names the provider and the cause. The
 the errors, the token usage, the configuration, and what the clouds state about data processing
 and training.
 
-Melious names its models only to a request with a key, so no model of Melious ships: set
-`SOVEREIGN_AI_MELIOUS_MODEL` and `SOVEREIGN_AI_MELIOUS_EMBEDDINGS_MODEL` to models of the account,
-and list a model with its capabilities under `sovereign-ai.melious.catalog` before you ask it for
+The catalog holds the models Melious listed on 2026-12-01, and no default model of Melious ships:
+set `SOVEREIGN_AI_MELIOUS_MODEL` and `SOVEREIGN_AI_MELIOUS_EMBEDDINGS_MODEL`. A model Melious lists
+only later goes under `sovereign-ai.melious.catalog` with its capabilities before you ask it for
 structured output, tools or embeddings. A request that switches on a tool of the Melious
 platform, such as `web-search`, is refused before it is sent.
 
