@@ -14,6 +14,7 @@ use Laravel\Ai\Responses\Data\Usage;
 use Laravel\Ai\Responses\EmbeddingsResponse;
 use Laravel\Ai\Responses\TranscriptionResponse;
 use Override;
+use Pushery\SovereignAi\Concerns\CarriesThoughtSignatures;
 use Pushery\SovereignAi\Concerns\HoldsRequests;
 use Pushery\SovereignAi\Exceptions\EndpointNotAllowed;
 use Pushery\SovereignAi\Exceptions\UnsupportedCapability;
@@ -21,13 +22,15 @@ use Pushery\SovereignAi\Google\Location;
 
 /**
  * `laravel/ai`'s OpenAI-compatible gateway for text, streamed text, embeddings and transcription,
- * with the checks of HoldsRequests around every request.
+ * with the checks of HoldsRequests around every request, and the thought signature of a tool call
+ * carried back to Google by CarriesThoughtSignatures.
  *
  * Google answers no embeddings at its OpenAI-compatible endpoint, so a provider of Google asks
  * its own API for them, at the location and in the project its URL names.
  */
 final class SovereignAiGateway extends OpenAiCompatibleGateway
 {
+    use CarriesThoughtSignatures;
     use HoldsRequests;
 
     /**
@@ -40,9 +43,16 @@ final class SovereignAiGateway extends OpenAiCompatibleGateway
     ];
 
     /**
+     * The models of Google that embed through `embedContent`. Google answers `predict` for them
+     * with a 400, and it embeds every part of one request into a single vector.
+     */
+    private const array GOOGLE_EMBED_CONTENT = ['gemini-embedding-2'];
+
+    /**
      * A provider of Google sends each text to `predict` on the model at its location, with
      * `autoTruncate` off, so a text too long for the model ends in an error instead of a vector of
-     * its first part. The usage adds the tokens Google counts for each text.
+     * its first part, or to `embedContent` for the models that take only that. The usage adds the
+     * tokens Google counts for each text.
      *
      * @param  array<int, string>  $inputs
      * @param  array<string, mixed>  $providerOptions  `task_type` names the task Google tunes a vector for, such as `RETRIEVAL_DOCUMENT`
@@ -64,6 +74,11 @@ final class SovereignAiGateway extends OpenAiCompatibleGateway
 
         $url = $provider->additionalConfiguration()['url'] ?? null;
         $place = Location::ofOpenAiUrl($url) ?? throw EndpointNotAllowed::url($provider->name(), Cloud::Google, $url);
+
+        if (in_array($model, self::GOOGLE_EMBED_CONTENT, true)) {
+            return $this->embedContent($provider, $place, $model, $inputs, $dimensions, $timeout, $providerOptions);
+        }
+
         $predict = $place['location']->projectUrl($place['project']).'/publishers/google/models/'.rawurlencode($model).':predict';
         $taskType = is_string($providerOptions['task_type'] ?? null) ? $providerOptions['task_type'] : null;
         $parameters = ['autoTruncate' => false] + ($dimensions > 0 ? ['outputDimensionality' => $dimensions] : []);
@@ -100,6 +115,59 @@ final class SovereignAiGateway extends OpenAiCompatibleGateway
                 $count = is_array($embedding['statistics'] ?? null) ? ($embedding['statistics']['token_count'] ?? 0) : 0;
                 $tokens += is_numeric($count) ? (int) $count : 0;
             }
+        }
+
+        return new EmbeddingsResponse($vectors, new Usage($tokens), new Meta($provider->name(), $model));
+    }
+
+    /**
+     * Each text to `embedContent` on the model at its location, one text a request. These models
+     * take neither a task type nor `autoTruncate`: Google cuts a text longer than the model takes
+     * and says so in `truncated`, and such a text ends in an error instead of a vector of its
+     * first part, as it does at `predict`.
+     *
+     * @param  array{location: Location, project: string}  $place
+     * @param  array<int, string>  $inputs
+     * @param  array<string, mixed>  $providerOptions
+     */
+    private function embedContent(
+        SovereignAiProvider $provider,
+        array $place,
+        string $model,
+        array $inputs,
+        int $dimensions,
+        int $timeout,
+        array $providerOptions,
+    ): EmbeddingsResponse {
+        if (($providerOptions['task_type'] ?? null) !== null) {
+            throw UnsupportedCapability::taskType(Cloud::Google, $model);
+        }
+
+        $embed = $place['location']->projectUrl($place['project']).'/publishers/google/models/'.rawurlencode($model).':embedContent';
+        $config = $dimensions > 0 ? ['embedContentConfig' => ['outputDimensionality' => $dimensions]] : [];
+
+        $vectors = [];
+        $tokens = 0;
+
+        foreach (array_values($inputs) as $text) {
+            $response = $this->withErrorHandling(
+                $provider->name(),
+                fn () => $this->client($provider, $timeout)->post($embed, ['content' => ['parts' => [['text' => $text]]]] + $config),
+            );
+
+            if ($response->json('truncated') === true) {
+                throw new AiException('Google Cloud Error: [truncated] The text is longer than the model takes, so it was not embedded.');
+            }
+
+            $values = $response->json('embedding.values');
+
+            if (! is_array($values) || $values === [] || array_filter($values, is_numeric(...)) !== $values) {
+                throw new AiException('Google Cloud Error: [invalid_response] The response contained an invalid embedding vector.');
+            }
+
+            $vectors[] = array_map(floatval(...), array_values($values));
+            $count = $response->json('usageMetadata.promptTokenCount');
+            $tokens += is_numeric($count) ? (int) $count : 0;
         }
 
         return new EmbeddingsResponse($vectors, new Usage($tokens), new Meta($provider->name(), $model));

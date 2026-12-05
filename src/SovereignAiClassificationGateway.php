@@ -14,8 +14,8 @@ use Override;
 use Pushery\SovereignAi\Exceptions\UnsupportedCapability;
 
 /**
- * The classification gateway of both clouds. Neither offers a classification, so every one is
- * refused before anything is sent, with a model as without one.
+ * The classification gateway of every cloud. The package sends a classification to none of them,
+ * so every one is refused before anything is sent, with a model as without one.
  */
 final readonly class SovereignAiClassificationGateway implements ClassificationGateway
 {
