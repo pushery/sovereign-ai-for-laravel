@@ -28,9 +28,9 @@ use Pushery\SovereignAi\Google\Location;
  * with `BAAI/bge-m3` as its successor, so it is left out.
  *
  * Beside the catalog, transcription() names the speech models of each cloud, imageReaders() the
- * models that write out the text of an image, and unusable() the models a cloud lists that the
- * package sends no request to, each with the reason. Together the four name every model a cloud
- * lists.
+ * models that write out the text of an image, guards() the guardrail models, and unusable() the
+ * models a cloud lists that the package sends no request to, each with the reason. Together the
+ * five name every model a cloud lists.
  */
 final class Shipped
 {
@@ -53,7 +53,7 @@ final class Shipped
     /**
      * The day the model list of Melious was read, with the `_meta` of each model.
      */
-    public const string MELIOUS_RETRIEVED = '2026-12-01';
+    public const string MELIOUS_RETRIEVED = '2026-12-05';
 
     private const string IONOS = 'https://docs.ionos.com/cloud/ai/ai-model-hub/models/';
 
@@ -98,7 +98,7 @@ final class Shipped
         return match ($cloud) {
             Cloud::Ionos => ['openai/whisper-large-v3'],
             Cloud::OvhCloud => ['whisper-large-v3', 'whisper-large-v3-turbo'],
-            Cloud::Melious => ['faster-whisper-large-v3', 'whisper-large-v3', 'whisper-large-v3-turbo'],
+            Cloud::Melious => ['faster-whisper-large-v3', 'whisper-large-v3'],
             Cloud::Google => [],
         };
     }
@@ -108,15 +108,32 @@ final class Shipped
      * image beside it. The package sends a prompt with an image attachment to them as to any text
      * model, so a request without one reaches the cloud and is answered with its error.
      * `unlimited-ocr-2` of Melious writes the text out for the prompt `Free OCR.`, block by block
-     * with its place on the page.
+     * with its place on the page. `lightonai/LightOnOCR-2-1B` of IONOS reads the image alone: IONOS
+     * says a text in the message does not condition its output.
      *
      * @return list<string>
      */
     public static function imageReaders(Cloud $cloud): array
     {
         return match ($cloud) {
+            Cloud::Ionos => ['lightonai/LightOnOCR-2-1B'],
             Cloud::Melious => ['unlimited-ocr-2'],
-            Cloud::Ionos, Cloud::OvhCloud, Cloud::Google => [],
+            Cloud::OvhCloud, Cloud::Google => [],
+        };
+    }
+
+    /**
+     * The guardrail models of a cloud, which answer a prompt with a verdict on its safety, such as
+     * `Safety: Safe` and the categories they found, rather than with an answer. The package sends a
+     * prompt to them as to any text model.
+     *
+     * @return list<string>
+     */
+    public static function guards(Cloud $cloud): array
+    {
+        return match ($cloud) {
+            Cloud::OvhCloud => ['Qwen3Guard-Gen-0.6B', 'Qwen3Guard-Gen-8B'],
+            Cloud::Ionos, Cloud::Melious, Cloud::Google => [],
         };
     }
 
@@ -150,8 +167,14 @@ final class Shipped
                 'clef' => 'a decision, a classification the package refuses before it is sent',
                 'clef-flash' => 'a decision, a classification the package refuses before it is sent',
                 'qwen3-reranker-4b' => 'reranking'.self::NOT_OFFERED,
+                'qwen3-coder-next' => 'answered every request with `overloaded` on 2026-12-05, at 03:13 and at 05:41 UTC, also when asked again after 30, 60 and 90 seconds; an application that gets an answer from it names it under `sovereign-ai.melious.catalog` with what it can do',
             ],
-            Cloud::Google => [],
+            Cloud::Google => [
+                'google/gemini-3.6-flash' => "placed at `eu` by Google's documentation, and answered at `eu` with a 404 on 2026-12-05 for a project without access to it; a project with access names it under `sovereign-ai.google.catalog` with its locations",
+                'google/gemini-2.5-pro' => "placed at each region but `europe-west3` by Google's documentation, and answered at `europe-west1` with a 404 on 2026-12-05 for a project without access to it; a project with access names it under `sovereign-ai.google.catalog` with its locations",
+                'google/gemini-2.5-flash' => "placed at each of the eight regions by Google's documentation, and answered at `europe-west1` with a 404 on 2026-12-05 for a project without access to it; a project with access names it under `sovereign-ai.google.catalog` with its locations",
+                'google/gemini-2.5-flash-lite' => "placed at each region but `europe-west3` by Google's documentation, and answered at `europe-west1` with a 404 on 2026-12-05 for a project without access to it; a project with access names it under `sovereign-ai.google.catalog` with its locations",
+            ],
         };
     }
 
@@ -170,7 +193,6 @@ final class Shipped
             new Model('Qwen/Qwen3.5-397B-A17B', $tools, self::IONOS.'llms/qwen3-5-397b'),
             new Model('Qwen/Qwen3.8-27B', $tools, self::IONOS.'llms/qwen3-8-27b'),
             new Model('Qwen/Qwen3-Coder-Next', $tools, self::IONOS.'coding-models/qwen3-coder-next-80b'),
-            new Model('lightonai/LightOnOCR-2-1B', [], self::IONOS.'ocr-models/lightonocr-2-1b'),
             new Model('BAAI/bge-m3', [Capability::Embeddings], self::IONOS.'embedding-models/bge-m3'),
             new Model('Qwen/Qwen3-VL-Embedding-8B', [Capability::Embeddings], self::IONOS.'embedding-models/qwen3-vl-embedding-8b'),
         ];
@@ -199,8 +221,6 @@ final class Shipped
             new Model('nemotron3-omni-30b', $both, self::OVHCLOUD),
             new Model('Olala-v1.0-mini-7A1B', $both, self::OVHCLOUD),
             new Model('Olala-v1.0-summarise', [Capability::StructuredOutput], self::OVHCLOUD),
-            new Model('Qwen3Guard-Gen-0.6B', [], self::OVHCLOUD),
-            new Model('Qwen3Guard-Gen-8B', [], self::OVHCLOUD),
             new Model('bge-m3', [Capability::Embeddings], self::OVHCLOUD),
             new Model('Qwen3-Embedding-8B', [Capability::Embeddings], self::OVHCLOUD),
         ];
@@ -222,7 +242,6 @@ final class Shipped
             new Model('deepseek-v4-flash-0731', $both, self::MELIOUS),
             new Model('deepseek-v4.1-flash', $both, self::MELIOUS),
             new Model('deepseek-v4.1-flash-1017', $both, self::MELIOUS),
-            new Model('gemma-4-26b-a4b', $both, self::MELIOUS),
             new Model('gemma-4-31b', $both, self::MELIOUS),
             new Model('llama-3.3-70b-instruct', $both, self::MELIOUS),
             new Model('mistral-small-3.2-24b-instruct', $both, self::MELIOUS),
@@ -231,19 +250,15 @@ final class Shipped
             new Model('kimi-k2.7-code', $both, self::MELIOUS),
             new Model('gpt-oss-120b', $both, self::MELIOUS),
             new Model('gpt-oss-20b', $both, self::MELIOUS),
-            new Model('qwen3-235b-a22b-instruct', $both, self::MELIOUS),
-            new Model('qwen3-coder-next', $both, self::MELIOUS),
             new Model('qwen3.5-122b-a10b', $both, self::MELIOUS),
             new Model('qwen3.5-397b-a17b', $both, self::MELIOUS),
             new Model('qwen3.5-9b', $both, self::MELIOUS),
             new Model('qwen3.6-27b', $both, self::MELIOUS),
-            new Model('qwen3.6-35b-a3b', $both, self::MELIOUS),
             new Model('qwen3.8-27b', $both, self::MELIOUS),
             new Model('qwen3.8-max', $both, self::MELIOUS),
             new Model('apertus-70b', $both, self::MELIOUS),
             new Model('glm-5.3', $both, self::MELIOUS),
             new Model('glm-5.3-flash', $both, self::MELIOUS),
-            new Model('qwen3guard-gen-8b', [], self::MELIOUS),
             new Model('bge-m3', $embeddings, self::MELIOUS),
             new Model('bge-multilingual-gemma2', $embeddings, self::MELIOUS),
             new Model('multilingual-e5-large', $embeddings, self::MELIOUS),
@@ -257,7 +272,9 @@ final class Shipped
      * GOOGLE_RETRIEVED: "Deployments and endpoints" marks the location as serving the model, and
      * "Data residency" marks its ML processing as staying in the European Union, which that page
      * applies to the `eu` multi-region and to every single region in the Union alike. Gemini 3 and
-     * later are served from `eu` only, Gemini 2.5 from single regions only.
+     * later are served from `eu` only. Four models these pages place in the Union answered a request
+     * of the live suite with a 404 on 2026-12-05, for a project without access to them; they stand in
+     * unusable() with the way an application with access names them.
      *
      * A text model goes by `google/` and its id through the OpenAI-compatible endpoint. Function
      * calling and structured output are marked as supported for the standard regional and the
@@ -272,7 +289,6 @@ final class Shipped
         $embeddings = [Capability::Embeddings];
         $eu = [Location::Eu];
         $regions = array_values(array_filter(Location::cases(), static fn (Location $location): bool => $location !== Location::Eu));
-        $withoutFrankfurt = array_values(array_filter($regions, static fn (Location $location): bool => $location !== Location::Germany));
 
         return [
             new Model('google/gemini-4-neon', $both, self::GOOGLE, $eu),
@@ -281,13 +297,9 @@ final class Shipped
             new Model('google/gemini-4-argon', $both, self::GOOGLE, $eu),
             new Model('google/gemini-3.8-flash', $both, self::GOOGLE, $eu),
             new Model('google/gemini-3.7-flash', $both, self::GOOGLE, $eu),
-            new Model('google/gemini-3.6-flash', $both, self::GOOGLE, $eu),
             new Model('google/gemini-3.5-flash', $both, self::GOOGLE, [Location::Eu, Location::Germany]),
             new Model('google/gemini-3.5-flash-lite', $both, self::GOOGLE, $eu),
             new Model('google/gemini-3.1-flash-lite', $both, self::GOOGLE, $eu),
-            new Model('google/gemini-2.5-pro', $both, self::GOOGLE, $withoutFrankfurt),
-            new Model('google/gemini-2.5-flash', $both, self::GOOGLE, $regions),
-            new Model('google/gemini-2.5-flash-lite', $both, self::GOOGLE, $withoutFrankfurt),
             new Model('gemini-embedding-2', $embeddings, self::GOOGLE, $eu),
             new Model('gemini-embedding-001', $embeddings, self::GOOGLE, $regions),
             new Model('text-embedding-005', $embeddings, self::GOOGLE, $regions),

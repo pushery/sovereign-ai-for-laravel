@@ -27,13 +27,27 @@ final class UnsupportedCapability extends AiException
     }
 
     /**
-     * Neither cloud offers a classification: `laravel/ai` sends one to the `decisions` endpoint of
-     * OpenAI, which IONOS does not serve and OVHcloud serves for none of its models.
+     * No cloud gets a classification: `laravel/ai` sends one to the `decisions` endpoint of OpenAI,
+     * which IONOS does not serve, and the package sends no request to the decision models OVHcloud
+     * and Melious list.
      */
     public static function classification(Cloud $cloud): self
     {
         return new self(sprintf(
-            '%s offers no classification, so the request was not sent. Ask one of its text models for structured output instead.',
+            'The package sends no classification to %s, so the request was not sent. Ask one of its text models for structured output instead.',
+            $cloud->label(),
+        ));
+    }
+
+    /**
+     * A Gemini embedding model that takes no task type: Google reads the task from the start of
+     * the text instead.
+     */
+    public static function taskType(Cloud $cloud, string $model): self
+    {
+        return new self(sprintf(
+            'The model [%s] of %s takes no task type, so the request was not sent. Start the text with its task instead, such as [task: search result | query: ...].',
+            $model,
             $cloud->label(),
         ));
     }

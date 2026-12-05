@@ -72,7 +72,8 @@ Google Cloud is the provider `google`, registered only once `google` is in
 `sovereign-ai.providers.register`, with `SOVEREIGN_AI_GOOGLE_PROJECT`, `SOVEREIGN_AI_GOOGLE_LOCATION`
 and `SOVEREIGN_AI_GOOGLE_CREDENTIALS` (the path of the JSON key file of a service account). Pick a
 model the catalog places at that location: `google/gemini-3.5-flash` and `gemini-embedding-2` at
-`eu`, `google/gemini-2.5-flash` and `gemini-embedding-001` at a region such as `europe-west4`.
+`eu`, `google/gemini-3.5-flash` at `europe-west3` as well, and `gemini-embedding-001` at a region
+such as `europe-west4`.
 
 Before a request that needs structured output, tools or embeddings, the package checks its model
 against a catalog and throws `Pushery\SovereignAi\Exceptions\UnsupportedCapability` when the
@@ -114,5 +115,6 @@ $vectors = Ai::embeddingProvider('ovhcloud')->embeddings(['Invoice 2026-114 is o
   drivers of the same names, or remove the cloud from `sovereign-ai.providers.register`.
 - Sending an agent with a schema to a model whose structured output the catalog does not list,
   and catching the exception to retry elsewhere: choose a model with the capability instead.
-- Reading cache or reasoning tokens from the usage to bill a customer: neither cloud reports
-  cache tokens, so those counts stay empty.
+- Reading cache or reasoning tokens from the usage to bill a customer: of the four clouds only
+  Melious reports cache tokens, so for the others those counts stay empty, and IONOS counts its
+  reasoning tokens in the completion tokens.

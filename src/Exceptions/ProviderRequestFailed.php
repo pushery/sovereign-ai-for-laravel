@@ -55,14 +55,15 @@ final class ProviderRequestFailed extends AiException
 
     /**
      * What the cloud wrote about the error, in the first of the shapes the clouds use that the
-     * response has: the OpenAI shape `error.message`, a `detail`, a top-level `message`, or the
-     * IONOS shape `messages[0].message`.
+     * response has: the OpenAI shape `error.message`, a `detail`, a top-level `message`, the IONOS
+     * shape `messages[0].message`, or the list of one error that the OpenAI-compatible endpoint of
+     * Google answers with, `[0].error.message`.
      */
     private static function said(RequestException $exception): string
     {
         $response = $exception->response;
 
-        foreach (['error.message', 'detail', 'message', 'messages.0.message'] as $path) {
+        foreach (['error.message', 'detail', 'message', 'messages.0.message', '0.error.message'] as $path) {
             $message = $response->json($path);
 
             if (is_string($message) && trim($message) !== '') {

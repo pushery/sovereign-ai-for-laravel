@@ -4,6 +4,40 @@ All notable changes to `pushery/sovereign-ai-for-laravel` are documented here. T
 
 A release carries only the sections that have an entry, in this order: `### ⚠️ Breaking`, `### ✨ Added`, `### 🔧 Changed`, `### ⚡ Performance`, `### 🐛 Fixed`, `### 🔒 Security`, `### 🧹 Deprecated`, `### 🗑️ Removed` and `### 📚 Documentation`.
 
+## [0.4.0] - 2026-12-05
+
+### ⚠️ Breaking
+
+- **Four models of Google leave the catalog: `google/gemini-3.6-flash`, `google/gemini-2.5-pro`, `google/gemini-2.5-flash` and `google/gemini-2.5-flash-lite`.** The documentation of Google places them in the Union, and on 2026-12-05 Google answered a request to each with a 404 for a project without access to it, `gemini-3.6-flash` at `eu` and the three of Gemini 2.5 at `europe-west1`. The catalog holds only what a request reaches, so a request to one of them is refused before it is sent, and `Shipped::unusable()` names each with the reason.
+
+  **Upgrade:** an application whose project has access to one of them names it under `sovereign-ai.google.catalog` with its capabilities and locations, such as `'google/gemini-2.5-flash' => ['structured_output', 'tools', 'europe-west1']`.
+
+- **`qwen3-coder-next` of Melious leaves the catalog.** Melious lists it, and on 2026-12-05 it answered every request with `overloaded`, at 03:13 and again at 05:41 UTC, also when asked again after 30, 60 and 90 seconds. Every other model of Melious answered. `Shipped::unusable()` names it with the reason, so a request with a schema, tools or embeddings to it is refused before it is sent, as for any model the catalog does not know.
+
+  **Upgrade:** an application that gets an answer from it names it under `sovereign-ai.melious.catalog` with what it can do, such as `'qwen3-coder-next' => ['structured_output', 'tools']`.
+
+### ✨ Added
+
+- **`Shipped::guards()` names the guardrail models of each cloud.** `Qwen3Guard-Gen-0.6B` and `Qwen3Guard-Gen-8B` of OVHcloud answer a prompt with a verdict on its safety, such as `Safety: Safe`, rather than with an answer. They leave `Shipped::models()`, where they stood without a capability, and a prompt to them goes through as before.
+
+### 🔧 Changed
+
+- **The catalog of Melious follows its model list of 2026-12-05.** Melious no longer lists `gemma-4-26b-a4b`, `qwen3-235b-a22b-instruct`, `qwen3.6-35b-a3b`, the guardrail model `qwen3guard-gen-8b` and the speech model `whisper-large-v3-turbo`, and answers a request to any of them with a 404. They leave the catalog and `Shipped::transcription()`, so a request with a schema, tools or embeddings to one of them is refused before it is sent, as for any model the catalog does not know.
+- **`lightonai/LightOnOCR-2-1B` of IONOS stands among the image readers.** IONOS serves it for the text of an image and says a text in the message does not condition its output, so it answered a text prompt with the prompt itself. `Shipped::imageReaders()` names it and `Shipped::models()` no longer does, and a request that needs a capability is refused as before.
+
+### 🐛 Fixed
+
+- **A request that Google refuses at its OpenAI-compatible endpoint names what Google said.** That endpoint writes an error as a list of one object, and the exception named only the status and its cause. `ProviderRequestFailed` now reads the message from that list as well, after the shapes of the other clouds.
+- **`gemini-embedding-2` at Google answers with a vector.** Google serves this model at `embedContent` only, and the provider `google` sent it to `predict`, which Google refused with a 400. It now goes to `embedContent`, one text a request. The model takes no task type, since Google reads its task from the start of the text, so a `task_type` for it is refused with `UnsupportedCapability` before it is sent. Google cuts a text longer than the model takes, and such a text ends in an error rather than a vector of its first part, as it does at `predict`.
+- **A Gemini model at Google gets the results of the tools it called.** Google's OpenAI-compatible endpoint returns a tool call of a Gemini model with a thought signature, and refuses the request that carries the results with a 400 unless the call comes back with its signature. The provider `google` keeps the signature on the tool call, in a streamed answer as well, and sends it back to Google only.
+- **A refused classification no longer says that the cloud offers none.** OVHcloud and Melious list decision models, so for them the message of `UnsupportedCapability` was not true. It now reads `The package sends no classification to <cloud>, so the request was not sent.`, followed by the advice to ask one of its text models for structured output, as before.
+
+### 📚 Documentation
+
+- **The documentation has a page for each topic.** The start page keeps what the package does, what it needs and how it is installed, and links seven pages: sending a request, the endpoints with Google Cloud and Melious, the model catalog, the errors, token usage, the configuration, and data processing and training. Each page has its own entry in the sidebar and its own search result.
+- **The pages on sending a request, errors and token usage name all four providers.** Sending a request names `melious` and `google` with their default models, the errors name the catalog key of every cloud, and token usage says that Melious reports the tokens read from a cache and the reasoning tokens, which `laravel/ai` carries as `cacheReadInputTokens` and `reasoningTokens`.
+- **The section on Melious says what a model there does with a schema whose fields nobody explained.** `gpt-oss-20b` kept to the shape and answered with a question, so the instructions of an agent with structured output say what goes into each field.
+
 ## [0.3.0] - 2026-12-04
 
 ### ⚠️ Breaking
@@ -50,7 +84,8 @@ A release carries only the sections that have an entry, in this order: `### ⚠�
 - **The tokens of a streamed answer.** A stream carries the input and output tokens of its cloud once it has ended, because the package asks both clouds for them with `stream_options`, which `laravel/ai` sends to an OpenAI-compatible provider only where its configuration names them.
 - **A classification refused before it is sent.** Neither cloud offers one: IONOS serves no route for it, and OVHcloud serves the route for none of its models. A classification on `ionos` or `ovhcloud` ends in `UnsupportedCapability`, with a model as without one, and nothing is sent.
 
-[Unreleased]: https://github.com/pushery/sovereign-ai-for-laravel/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/pushery/sovereign-ai-for-laravel/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/pushery/sovereign-ai-for-laravel/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/pushery/sovereign-ai-for-laravel/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/pushery/sovereign-ai-for-laravel/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/pushery/sovereign-ai-for-laravel/compare/v0.1.0...v0.1.1
