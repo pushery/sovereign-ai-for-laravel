@@ -154,7 +154,7 @@ return [
     | Union. The key is an API key of a Melious account with that agreement
     | in place. The URL must be the endpoint the package allows for Melious;
     | any other value stops the boot. The catalog holds the models Melious
-    | listed on 2026-12-01, and the package names no default model for it:
+    | listed on 2026-12-15, and the package names no default model for it:
     | name the default models here or the model in the agent. A tool of the
     | Melious platform, such as web-search, is refused before the request is
     | sent.

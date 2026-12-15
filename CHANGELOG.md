@@ -4,6 +4,22 @@ All notable changes to `pushery/sovereign-ai-for-laravel` are documented here. T
 
 A release carries only the sections that have an entry, in this order: `### ⚠️ Breaking`, `### ✨ Added`, `### 🔧 Changed`, `### ⚡ Performance`, `### 🐛 Fixed`, `### 🔒 Security`, `### 🧹 Deprecated`, `### 🗑️ Removed` and `### 📚 Documentation`.
 
+## [0.5.0] - 2026-12-15
+
+### 🔧 Changed
+
+- **The catalog of Melious follows its model list of 2026-12-15.** Melious lists `gemma-4-26b-a4b`, `qwen3-235b-a22b-instruct`, `qwen3.6-35b-a3b`, the guardrail model `qwen3guard-gen-8b` and the speech model `whisper-large-v3-turbo` again, which 0.4.0 took out of the catalog when its list of 2026-12-05 left them out, and the catalog holds them again. `qwen3guard-gen-8b` counts among the guardrail models now, which answer with a verdict on the safety of a prompt. The list also names three new models with tools and structured output: `kimi-k3.1-pro` and `amazon-ergo`, reasoning models Melious offers as a preview with limited capacity, and `deepseek-v4.1-flash-1214`. Google lists `gemini-transcribe-1` and `gemini-transcribe-live-1`, which the catalog names among the models the package sends nothing, since it sends Google no transcription.
+- **The catalog names every model Google lists in the EU.** Six models on that list stood in none of the catalog's lists: `google/gemini-3.1-flash-image`, `google/gemini-3.8-live`, `google/gemini-3.8-flash-tts`, `google/gemini-3.8-flash-lite-tts`, `google/gemini-3.5-transcribe` and `google/gemini-3.5-transcribe-live`. `Shipped::unusable()` now names each one with the reason the package sends it no request: image generation, a live session, text to speech and speech to text. The model catalog lists them after the table of Google.
+
+### 📚 Documentation
+
+- **The model catalog names the live checks of all four clouds.** Its paragraph above the tables said the checks last ran on 2026-12-01 and had not reached Google yet. They ran on 2026-12-15 against IONOS, OVHcloud, Google and Melious, as the column `Checked live` of each table already showed.
+- **The model catalog names the maximum output of each model where its cloud states one.** A column `Max output` stands beside `Context` in each table, read on 2026-12-06 from the catalog API of OVHcloud, the model pages of IONOS and Google and the hub of Melious. IONOS states no maximum output, and Melious states one for a single model. For the four Gemini 4 models the page says that the 1M Google states is a limit the answer shares with the input, and how much one segment of an answer holds. For an embeddings model, `Context` now names the longest input its source states, where it was empty before: `BAAI/bge-m3` and `Qwen/Qwen3-VL-Embedding-8B` at IONOS, `bge-m3` at OVHcloud, and `gemini-embedding-001`, `text-embedding-005` and `text-multilingual-embedding-002` at Google.
+- **The endpoints page says how much of the cache the Google access tokens take.** One entry of the default store per service account, under `sovereign-ai:google-token:` and a hash of the account, which the next request through the account replaces once it has expired. A database or a file store therefore holds at most one token per account and needs no daily pruning for them.
+- **The errors page names `InvalidCredentials` and every refusal the package makes before a request.** A key file of the Google Cloud service account that cannot be read or sign, a missing extension `openssl` and a token Google refuses end in `InvalidCredentials`, which no page named. The page also names the triggers of `EndpointNotAllowed` at the boot and the cases of `UnsupportedCapability` it left out: a model the catalog does not list or place, a task type or a transcription at Google Cloud, a request outside what Google commits to for the European Union, and a platform tool of Melious. The endpoints page and the Boost skill name `InvalidCredentials` as well.
+- **The README, the Boost skill and the comment of the config file give 2026-12-15 as the day the catalog read the models of Melious**, as the catalog itself does.
+- **The Boost skill names `ProviderRequestFailed`.** A cloud that answers with an error other than a rate limit, exhausted credits or quota, an overload or a failed connection, such as 401 for a missing or rejected key or 404 for an unknown model, ends the request in `ProviderRequestFailed`, and a list of providers does not fall over on it. The skill said only when a list falls over.
+
 ## [0.4.0] - 2026-12-05
 
 ### ⚠️ Breaking
@@ -84,7 +100,8 @@ A release carries only the sections that have an entry, in this order: `### ⚠�
 - **The tokens of a streamed answer.** A stream carries the input and output tokens of its cloud once it has ended, because the package asks both clouds for them with `stream_options`, which `laravel/ai` sends to an OpenAI-compatible provider only where its configuration names them.
 - **A classification refused before it is sent.** Neither cloud offers one: IONOS serves no route for it, and OVHcloud serves the route for none of its models. A classification on `ionos` or `ovhcloud` ends in `UnsupportedCapability`, with a model as without one, and nothing is sent.
 
-[Unreleased]: https://github.com/pushery/sovereign-ai-for-laravel/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/pushery/sovereign-ai-for-laravel/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/pushery/sovereign-ai-for-laravel/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/pushery/sovereign-ai-for-laravel/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/pushery/sovereign-ai-for-laravel/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/pushery/sovereign-ai-for-laravel/compare/v0.1.1...v0.2.0
