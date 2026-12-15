@@ -5,7 +5,7 @@ description: >
   application.
 license: MIT
 metadata:
-  author: pushery
+  author: "PUSHERY"
 ---
 
 # Sovereign AI for Laravel
@@ -58,10 +58,13 @@ The package registers three providers of `laravel/ai`: `ionos` for the IONOS AI 
 `ovhcloud` for OVHcloud AI Endpoints and `melious` for Melious. Pass one of the names as the
 `provider` of a prompt, or several as a list to fall over to the next when one is rate limited, out of
 credits or quota, overloaded, or cannot be reached because the connection is refused or times
-out. Name a model with `model`, or leave it out to use the default model of the provider.
+out. Any other error the cloud answers with, such as 401 for a missing or rejected key or 404 for an
+unknown model, and a redirect throw `Pushery\SovereignAi\Exceptions\ProviderRequestFailed` with the
+provider, the status and what the cloud said; the list does not fall over on them. Name a model
+with `model`, or leave it out to use the default model of the provider.
 Embeddings come from `Laravel\Ai\Ai::embeddingProvider('ionos')->embeddings([...])`.
 
-The catalog holds the models Melious listed on 2026-12-01, and no default model of Melious ships:
+The catalog holds the models Melious listed on 2026-12-15, and no default model of Melious ships:
 set `SOVEREIGN_AI_MELIOUS_MODEL` and `SOVEREIGN_AI_MELIOUS_EMBEDDINGS_MODEL`. A model Melious lists
 only later goes under `sovereign-ai.melious.catalog` before it is asked for structured output, tools
 or embeddings. A model named with a routing suffix of Melious (`:speed`, `:price`, `:eco`) is looked
@@ -81,7 +84,7 @@ model lacks the capability. Pick a model the documentation lists with the capabi
 model with its capabilities under `sovereign-ai.ionos.catalog`, `sovereign-ai.ovhcloud.catalog`
 or `sovereign-ai.melious.catalog` when the application knows it can do more than the catalog says. An entry there is the model id
 with a list of `structured_output`, `tools` and `embeddings`; an entry the package cannot read
-stops the boot with `Pushery\SovereignAi\Exceptions\InvalidCatalog`.
+stops the boot with `Pushery\SovereignAi\Exceptions\InvalidCatalog`. A key file of the Google Cloud service account the package cannot read or sign with, a missing extension `openssl` or a token Google refuses throws `Pushery\SovereignAi\Exceptions\InvalidCredentials` before the request is sent.
 
 ## Examples
 

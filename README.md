@@ -35,8 +35,9 @@ The package keeps no table and needs no database. Its suite still runs on Postgr
 MySQL 8.4.13 beside SQLite.
 
 Tested on the floor of the declared PHP range, because a `>=` promise is only proven
-by running on the boundary, and on the minor version above it, so the range above the
-floor is exercised here rather than first by a consumer.
+by running on the boundary, and on the minor versions above it, so the range above the
+floor is exercised here rather than first by a consumer. The patch named for the floor is
+the one the tests run on, and a newer patch of that minor is covered by the same promise.
 
 ## Installation
 
@@ -88,7 +89,7 @@ names the provider and the cause. The
 the errors, the token usage, the configuration, and what the clouds state about data processing
 and training.
 
-The catalog holds the models Melious listed on 2026-12-01, and no default model of Melious ships:
+The catalog holds the models Melious listed on 2026-12-15, and no default model of Melious ships:
 set `SOVEREIGN_AI_MELIOUS_MODEL` and `SOVEREIGN_AI_MELIOUS_EMBEDDINGS_MODEL`. A model Melious lists
 only later goes under `sovereign-ai.melious.catalog` with its capabilities before you ask it for
 structured output, tools or embeddings. A request that switches on a tool of the Melious

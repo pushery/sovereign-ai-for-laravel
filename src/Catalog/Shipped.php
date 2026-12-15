@@ -53,7 +53,7 @@ final class Shipped
     /**
      * The day the model list of Melious was read, with the `_meta` of each model.
      */
-    public const string MELIOUS_RETRIEVED = '2026-12-05';
+    public const string MELIOUS_RETRIEVED = '2026-12-15';
 
     private const string IONOS = 'https://docs.ionos.com/cloud/ai/ai-model-hub/models/';
 
@@ -98,7 +98,7 @@ final class Shipped
         return match ($cloud) {
             Cloud::Ionos => ['openai/whisper-large-v3'],
             Cloud::OvhCloud => ['whisper-large-v3', 'whisper-large-v3-turbo'],
-            Cloud::Melious => ['faster-whisper-large-v3', 'whisper-large-v3'],
+            Cloud::Melious => ['faster-whisper-large-v3', 'whisper-large-v3', 'whisper-large-v3-turbo'],
             Cloud::Google => [],
         };
     }
@@ -133,7 +133,8 @@ final class Shipped
     {
         return match ($cloud) {
             Cloud::OvhCloud => ['Qwen3Guard-Gen-0.6B', 'Qwen3Guard-Gen-8B'],
-            Cloud::Ionos, Cloud::Melious, Cloud::Google => [],
+            Cloud::Melious => ['qwen3guard-gen-8b'],
+            Cloud::Ionos, Cloud::Google => [],
         };
     }
 
@@ -174,6 +175,14 @@ final class Shipped
                 'google/gemini-2.5-pro' => "placed at each region but `europe-west3` by Google's documentation, and answered at `europe-west1` with a 404 on 2026-12-05 for a project without access to it; a project with access names it under `sovereign-ai.google.catalog` with its locations",
                 'google/gemini-2.5-flash' => "placed at each of the eight regions by Google's documentation, and answered at `europe-west1` with a 404 on 2026-12-05 for a project without access to it; a project with access names it under `sovereign-ai.google.catalog` with its locations",
                 'google/gemini-2.5-flash-lite' => "placed at each region but `europe-west3` by Google's documentation, and answered at `europe-west1` with a 404 on 2026-12-05 for a project without access to it; a project with access names it under `sovereign-ai.google.catalog` with its locations",
+                'google/gemini-3.1-flash-image' => 'image generation'.self::NOT_OFFERED,
+                'google/gemini-3.8-live' => 'a live session over a stream of audio and video'.self::NOT_OFFERED,
+                'google/gemini-3.8-flash-tts' => 'text to speech'.self::NOT_OFFERED,
+                'google/gemini-3.8-flash-lite-tts' => 'text to speech'.self::NOT_OFFERED,
+                'google/gemini-3.5-transcribe' => 'speech to text, which Google offers at no endpoint that speaks the API of OpenAI, so the package refuses a transcription for Google before anything is sent',
+                'google/gemini-3.5-transcribe-live' => 'speech to text in a live session'.self::NOT_OFFERED,
+                'gemini-transcribe-1' => 'speech to text, which Google offers at no endpoint that speaks the API of OpenAI, so the package refuses a transcription for Google before anything is sent',
+                'gemini-transcribe-live-1' => 'speech to text in a live session'.self::NOT_OFFERED,
             ],
         };
     }
@@ -228,8 +237,8 @@ final class Shipped
 
     /**
      * The models of Melious as its model list described them on the day in MELIOUS_RETRIEVED: a model
-     * of the type `chat` with `json_schema` and `function_calling` among its capabilities, the one of
-     * the type `guardrail` as a text model without either, and the models of the type `embeddings`.
+     * of the type `chat` with `json_schema` and `function_calling` among its capabilities, and the
+     * models of the type `embeddings`. The model of the type `guardrail` is among guards().
      *
      * @return list<Model>
      */
@@ -242,20 +251,26 @@ final class Shipped
             new Model('deepseek-v4-flash-0731', $both, self::MELIOUS),
             new Model('deepseek-v4.1-flash', $both, self::MELIOUS),
             new Model('deepseek-v4.1-flash-1017', $both, self::MELIOUS),
+            new Model('deepseek-v4.1-flash-1214', $both, self::MELIOUS),
+            new Model('gemma-4-26b-a4b', $both, self::MELIOUS),
             new Model('gemma-4-31b', $both, self::MELIOUS),
             new Model('llama-3.3-70b-instruct', $both, self::MELIOUS),
             new Model('mistral-small-3.2-24b-instruct', $both, self::MELIOUS),
             new Model('mistral-small-4-119b-instruct', $both, self::MELIOUS),
             new Model('kimi-k2.6', $both, self::MELIOUS),
             new Model('kimi-k2.7-code', $both, self::MELIOUS),
+            new Model('kimi-k3.1-pro', $both, self::MELIOUS),
             new Model('gpt-oss-120b', $both, self::MELIOUS),
             new Model('gpt-oss-20b', $both, self::MELIOUS),
+            new Model('qwen3-235b-a22b-instruct', $both, self::MELIOUS),
             new Model('qwen3.5-122b-a10b', $both, self::MELIOUS),
             new Model('qwen3.5-397b-a17b', $both, self::MELIOUS),
             new Model('qwen3.5-9b', $both, self::MELIOUS),
             new Model('qwen3.6-27b', $both, self::MELIOUS),
+            new Model('qwen3.6-35b-a3b', $both, self::MELIOUS),
             new Model('qwen3.8-27b', $both, self::MELIOUS),
             new Model('qwen3.8-max', $both, self::MELIOUS),
+            new Model('amazon-ergo', $both, self::MELIOUS),
             new Model('apertus-70b', $both, self::MELIOUS),
             new Model('glm-5.3', $both, self::MELIOUS),
             new Model('glm-5.3-flash', $both, self::MELIOUS),
