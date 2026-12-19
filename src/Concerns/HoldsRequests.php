@@ -9,19 +9,24 @@ use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Request;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Client\Response;
+use Laravel\Ai\Exceptions\InsufficientCreditsException;
 use Laravel\Ai\Providers\Provider;
 use Override;
 use Pushery\SovereignAi\Cloud;
 use Pushery\SovereignAi\Exceptions\EndpointNotAllowed;
+use Pushery\SovereignAi\Exceptions\InvalidRequestOptions;
 use Pushery\SovereignAi\Exceptions\ProviderRequestFailed;
 use Pushery\SovereignAi\Exceptions\UnsupportedCapability;
+use Pushery\SovereignAi\ProviderOptions;
 use Pushery\SovereignAi\SovereignAiProvider;
 
 /**
  * The checks around every request of a `laravel/ai` gateway: the base URL is one of the cloud's
- * endpoints, a redirect is not followed, and an error the gateway passes on as a bare HTTP exception
- * names the provider and its cause. A request `laravel/ai` sends without a timeout waits as long as
- * its provider's entry says; one that carries a timeout keeps it.
+ * endpoints, a redirect is not followed, an error the gateway passes on as a bare HTTP exception
+ * names the provider and its cause, and a token of Hetzner at its spending limit fails over at
+ * once. A request `laravel/ai` sends without a timeout waits as long as its provider's entry says;
+ * one that carries a timeout keeps it. Every request carries the request options of its provider's
+ * entry, for a middleware of the application to read.
  *
  * Every request of an OpenAI-compatible gateway gets its client from client(), takes its base URL
  * from baseUrl() and runs inside withErrorHandling(), whose retry and failover read the statuses of
@@ -35,13 +40,23 @@ trait HoldsRequests
      * whatever address its `Location` names. The client follows none, and the redirect itself ends
      * the request as an error that withErrorHandling() names, because `laravel/ai` would otherwise
      * read its body as the cloud's answer.
+     *
+     * The request options of the provider's entry go onto the client before the settings of the
+     * package. They are checked here as at the boot, since the configuration can change after it,
+     * so an entry that gained an option the HTTP client reads itself is refused before anything is
+     * sent.
+     *
+     * @throws InvalidRequestOptions
      */
     #[Override]
     protected function client(Provider $provider, ?int $timeout = null): PendingRequest
     {
-        $configured = $provider->additionalConfiguration()['timeout'] ?? null;
+        $configuration = $provider->additionalConfiguration();
+        $configured = $configuration['timeout'] ?? null;
+        $options = ProviderOptions::of($provider->name(), $configuration['options'] ?? null);
 
         $client = parent::client($provider, $timeout ?? (is_int($configured) && $configured >= 1 ? $configured : null))
+            ->withOptions($options)
             ->withoutRedirecting()
             ->afterResponse(static function (Response $response): Response {
                 if ($response->redirect()) {
@@ -63,7 +78,34 @@ trait HoldsRequests
             });
         }
 
+        if ($provider instanceof SovereignAiProvider && $provider->cloud() === Cloud::Hetzner) {
+            $name = $provider->name();
+
+            $client->afterResponse(static function (Response $response) use ($name): Response {
+                self::failOverAtTheSpendingLimit($name, $response);
+
+                return $response;
+            });
+        }
+
         return $client;
+    }
+
+    /**
+     * Hetzner answers a token that reached its monthly spending limit with 429 and the text
+     * `ResourceExhausted - token limit exceeded`, as it answers a throttle with 429 and
+     * `ResourceExhausted - rate limit exceeded`. No retry gets past the limit before it is raised or
+     * the month ends, so the request ends in the exception `laravel/ai` fails over on at once, rather
+     * than in a rate limit it retries. Only the body of a 429 is read, so a streamed answer is left
+     * to its reader.
+     *
+     * @throws InsufficientCreditsException
+     */
+    private static function failOverAtTheSpendingLimit(string $provider, Response $response): void
+    {
+        if ($response->status() === 429 && str_contains($response->body(), 'token limit exceeded')) {
+            throw InsufficientCreditsException::forProvider($provider, 429, new RequestException($response));
+        }
     }
 
     /**

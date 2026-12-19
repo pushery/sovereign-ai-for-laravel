@@ -8,6 +8,7 @@ use Illuminate\Contracts\Config\Repository;
 use Pushery\SovereignAi\Catalog\Catalog;
 use Pushery\SovereignAi\Exceptions\EndpointNotAllowed;
 use Pushery\SovereignAi\Exceptions\InvalidCatalog;
+use Pushery\SovereignAi\Exceptions\InvalidRequestOptions;
 use Pushery\SovereignAi\Google\Location;
 
 /**
@@ -21,7 +22,8 @@ final readonly class Registration
     /**
      * Register each cloud the application keeps in `sovereign-ai.providers.register` under its name,
      * with its driver, its endpoint, its key, its models, the timeout of a request `laravel/ai`
-     * sends without one, and the stream options that make a streamed answer report its tokens:
+     * sends without one, the request options of the application, and the stream options that make
+     * a streamed answer report its tokens:
      * `laravel/ai` sends `stream_options` to an OpenAI-compatible provider only where its
      * configuration names them. An entry the application wrote into config/ai.php under the same
      * name keeps every key it sets.
@@ -41,6 +43,7 @@ final readonly class Registration
                 'credentials' => $cloud === Cloud::Google ? ($settings['credentials'] ?? null) : null,
                 'models' => $settings['models'] ?? null,
                 'timeout' => is_int($timeout) && $timeout >= 1 ? $timeout : null,
+                'options' => $settings['options'] ?? null,
                 'stream_options' => ['include_usage' => true],
             ], $this->isGiven(...));
 
@@ -80,12 +83,16 @@ final readonly class Registration
      * package's drivers and a URL outside its cloud's list, and a registered name whose entry uses
      * another driver.
      *
+     * It refuses the request options of such an entry where they name an option the HTTP client
+     * reads itself, or a value without a name of its own.
+     *
      * It also refuses an entry under `sovereign-ai.<cloud>.catalog` it cannot read, for every cloud,
      * registered or not: an entry of `ai.providers` under another name can use the driver of a cloud
      * the register list leaves out, and its requests are checked against that cloud's catalog.
      *
      * @throws EndpointNotAllowed
      * @throws InvalidCatalog
+     * @throws InvalidRequestOptions
      */
     public function verify(): void
     {
@@ -120,6 +127,10 @@ final readonly class Registration
 
             if ($cloud !== null && ! $cloud->allows($entry['url'] ?? null)) {
                 throw EndpointNotAllowed::url((string) $name, $cloud, $entry['url'] ?? null);
+            }
+
+            if ($cloud !== null) {
+                ProviderOptions::of((string) $name, $entry['options'] ?? null);
             }
         }
 

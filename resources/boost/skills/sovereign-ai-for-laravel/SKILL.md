@@ -40,6 +40,7 @@ SOVEREIGN_AI_OVHCLOUD_KEY=
 SOVEREIGN_AI_MELIOUS_KEY=
 SOVEREIGN_AI_MELIOUS_MODEL=
 SOVEREIGN_AI_MELIOUS_EMBEDDINGS_MODEL=
+SOVEREIGN_AI_HETZNER_KEY=
 ```
 
 Publish the configuration file, with the umbrella tag or with its own:
@@ -54,8 +55,9 @@ migrations, routes, views or translations.
 
 ### 3. Apply the package
 
-The package registers three providers of `laravel/ai`: `ionos` for the IONOS AI Model Hub,
-`ovhcloud` for OVHcloud AI Endpoints and `melious` for Melious. Pass one of the names as the
+The package registers four providers of `laravel/ai`: `ionos` for the IONOS AI Model Hub,
+`ovhcloud` for OVHcloud AI Endpoints, `melious` for Melious and `hetzner` for the Hetzner Inference
+API. Pass one of the names as the
 `provider` of a prompt, or several as a list to fall over to the next when one is rate limited, out of
 credits or quota, overloaded, or cannot be reached because the connection is refused or times
 out. Any other error the cloud answers with, such as 401 for a missing or rejected key or 404 for an
@@ -64,12 +66,19 @@ provider, the status and what the cloud said; the list does not fall over on the
 with `model`, or leave it out to use the default model of the provider.
 Embeddings come from `Laravel\Ai\Ai::embeddingProvider('ionos')->embeddings([...])`.
 
-The catalog holds the models Melious listed on 2026-12-15, and no default model of Melious ships:
+The catalog holds the models Melious listed on 2026-12-19, and no default model of Melious ships:
 set `SOVEREIGN_AI_MELIOUS_MODEL` and `SOVEREIGN_AI_MELIOUS_EMBEDDINGS_MODEL`. A model Melious lists
 only later goes under `sovereign-ai.melious.catalog` before it is asked for structured output, tools
 or embeddings. A model named with a routing suffix of Melious (`:speed`, `:price`, `:eco`) is looked
 up without it. A model that reasons before it answers can need more than the 60 seconds a prompt
 gets: give its agent `#[Timeout(180)]` or pass `timeout:` to `prompt()`.
+
+The default models of Hetzner are `zai-org/GLM-5.3-Flash` and `BAAI/bge-m3`. GLM 5.3 and GLM 5.3
+Flash reason at the level `max` unless the agent implements `Laravel\Ai\Contracts\HasProviderOptions`
+and returns `['reasoning_effort' => 'low']` for `hetzner`, and Hetzner counts the reasoning against
+`max_tokens`, so a low `#[MaxTokens]` can leave the answer without text. A token at its monthly
+spending limit ends in `InsufficientCreditsException`, which moves a list of providers on to the
+next at once.
 
 Google Cloud is the provider `google`, registered only once `google` is in
 `sovereign-ai.providers.register`, with `SOVEREIGN_AI_GOOGLE_PROJECT`, `SOVEREIGN_AI_GOOGLE_LOCATION`
@@ -81,10 +90,12 @@ such as `europe-west4`.
 Before a request that needs structured output, tools or embeddings, the package checks its model
 against a catalog and throws `Pushery\SovereignAi\Exceptions\UnsupportedCapability` when the
 model lacks the capability. Pick a model the documentation lists with the capability, or name the
-model with its capabilities under `sovereign-ai.ionos.catalog`, `sovereign-ai.ovhcloud.catalog`
-or `sovereign-ai.melious.catalog` when the application knows it can do more than the catalog says. An entry there is the model id
+model with its capabilities under `sovereign-ai.ionos.catalog`, `sovereign-ai.ovhcloud.catalog`,
+`sovereign-ai.melious.catalog` or `sovereign-ai.hetzner.catalog` when the application knows it can do more than the catalog says. An entry there is the model id
 with a list of `structured_output`, `tools` and `embeddings`; an entry the package cannot read
 stops the boot with `Pushery\SovereignAi\Exceptions\InvalidCatalog`. A key file of the Google Cloud service account the package cannot read or sign with, a missing extension `openssl` or a token Google refuses throws `Pushery\SovereignAi\Exceptions\InvalidCredentials` before the request is sent.
+
+A middleware of the application reads request options of its own from every request of a provider: name them under `sovereign-ai.<cloud>.options`, such as `'options' => ['purpose' => 'assistance']`. The client sends none of them. A name the HTTP client reads itself, such as `proxy`, `verify` or `timeout`, stops the boot with `Pushery\SovereignAi\Exceptions\InvalidRequestOptions`.
 
 ## Examples
 
@@ -104,8 +115,9 @@ $vectors = Ai::embeddingProvider('ovhcloud')->embeddings(['Invoice 2026-114 is o
 
 ## Anti-Patterns
 
-- Pointing `ai.providers.ionos.url`, `ai.providers.ovhcloud.url` or `ai.providers.melious.url` at
-  another address, such as a proxy: the package stops the boot with `EndpointNotAllowed`. Only the endpoints listed in the
+- Pointing `ai.providers.ionos.url`, `ai.providers.ovhcloud.url`, `ai.providers.melious.url` or
+  `ai.providers.hetzner.url` at another address, such as a proxy or the base URL of the
+  Anthropic-compatible endpoint of Hetzner: the package stops the boot with `EndpointNotAllowed`. Only the endpoints listed in the
   documentation are accepted.
 - Sending `extra_body`, `web_search_options` or a tool that is not a function to `google`: the
   package refuses the request before it is sent, because Google does not keep their processing in
@@ -113,11 +125,11 @@ $vectors = Ai::embeddingProvider('ovhcloud')->embeddings(['Invoice 2026-114 is o
 - Sending a tool slug such as `web-search`, a tool that is not a function, or `web_search_options`
   to `melious`: the package refuses the request before it is sent, because a tool of the Melious
   platform searches or fetches the open web through services of its own.
-- Defining an entry named `ionos`, `ovhcloud` or `melious` in `config/ai.php` with the
+- Defining an entry named `ionos`, `ovhcloud`, `melious` or `hetzner` in `config/ai.php` with the
   `openai-compatible` driver: the names belong to the package while it registers them. Use the
   drivers of the same names, or remove the cloud from `sovereign-ai.providers.register`.
 - Sending an agent with a schema to a model whose structured output the catalog does not list,
   and catching the exception to retry elsewhere: choose a model with the capability instead.
-- Reading cache or reasoning tokens from the usage to bill a customer: of the four clouds only
-  Melious reports cache tokens, so for the others those counts stay empty, and IONOS counts its
-  reasoning tokens in the completion tokens.
+- Reading cache or reasoning tokens from the usage to bill a customer: of the five clouds only
+  Melious reports cache tokens, so for the others those counts stay empty, and IONOS and Hetzner
+  count their reasoning tokens in the completion tokens.

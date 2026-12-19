@@ -9,9 +9,9 @@ use Pushery\SovereignAi\Google\Location;
 
 /**
  * The models the package knows, as the clouds' own documentation described them on the day in
- * RETRIEVED, OVHCLOUD_RETRIEVED, MELIOUS_RETRIEVED and GOOGLE_RETRIEVED. A capability is listed only
- * where that documentation states it for the model, and is left out where a request against the
- * cloud's API showed the model not doing what it states.
+ * RETRIEVED, OVHCLOUD_RETRIEVED, MELIOUS_RETRIEVED, GOOGLE_RETRIEVED and HETZNER_RETRIEVED. A
+ * capability is listed only where that documentation states it for the model, and is left out
+ * where a request against the cloud's API showed the model not doing what it states.
  *
  * IONOS states tool calls on each model page and structured output for no model in general ("Which
  * formats a model supports is model-specific"); its only example of a JSON schema is the one on the
@@ -24,8 +24,9 @@ use Pushery\SovereignAi\Google\Location;
  * `Qwen3.5-9B` and `qwen3-vl-30b-a3b`, which answered two requests against a schema in a row with
  * an empty object.
  * Melious lists its models on a public hub and states `json_schema` in the `_meta` of its model
- * list, which needs an API key. IONOS removes `sentence-transformers/paraphrase-multilingual-mpnet-base-v2` on 2026-11-30,
- * with `BAAI/bge-m3` as its successor, so it is left out.
+ * list. Hetzner states tool calls and structured output for its chat completions and names no
+ * model they leave out. IONOS removes `sentence-transformers/paraphrase-multilingual-mpnet-base-v2`
+ * on 2026-11-30, with `BAAI/bge-m3` as its successor, so it is left out.
  *
  * Beside the catalog, transcription() names the speech models of each cloud, imageReaders() the
  * models that write out the text of an image, guards() the guardrail models, and unusable() the
@@ -53,13 +54,20 @@ final class Shipped
     /**
      * The day the model list of Melious was read, with the `_meta` of each model.
      */
-    public const string MELIOUS_RETRIEVED = '2026-12-15';
+    public const string MELIOUS_RETRIEVED = '2026-12-19';
+
+    /**
+     * The day the documentation behind the models of Hetzner was read.
+     */
+    public const string HETZNER_RETRIEVED = '2026-12-18';
 
     private const string IONOS = 'https://docs.ionos.com/cloud/ai/ai-model-hub/models/';
 
     private const string OVHCLOUD = 'https://catalog.endpoints.ai.ovh.net/rest/v1/models_v2';
 
     private const string MELIOUS = 'https://api.melious.ai/v1/models?include_meta=true';
+
+    private const string HETZNER = 'https://docs.hetzner.com/ai/inference-api/models/models-and-licences';
 
     /**
      * What laravel/ai offers a provider that speaks the API of OpenAI: text, embeddings, transcription
@@ -84,12 +92,13 @@ final class Shipped
             Cloud::OvhCloud => self::ovhCloud(),
             Cloud::Google => self::google(),
             Cloud::Melious => self::melious(),
+            Cloud::Hetzner => self::hetzner(),
         };
     }
 
     /**
      * The speech models of a cloud, which take a recording and answer with its text. The package
-     * hands a transcription to any of them; Google takes none through this package.
+     * hands a transcription to any of them; Google and Hetzner take none through this package.
      *
      * @return list<string>
      */
@@ -98,8 +107,8 @@ final class Shipped
         return match ($cloud) {
             Cloud::Ionos => ['openai/whisper-large-v3'],
             Cloud::OvhCloud => ['whisper-large-v3', 'whisper-large-v3-turbo'],
-            Cloud::Melious => ['faster-whisper-large-v3', 'whisper-large-v3', 'whisper-large-v3-turbo'],
-            Cloud::Google => [],
+            Cloud::Melious => ['faster-whisper-large-v3', 'whisper-large-v3'],
+            Cloud::Google, Cloud::Hetzner => [],
         };
     }
 
@@ -118,7 +127,7 @@ final class Shipped
         return match ($cloud) {
             Cloud::Ionos => ['lightonai/LightOnOCR-2-1B'],
             Cloud::Melious => ['unlimited-ocr-2'],
-            Cloud::OvhCloud, Cloud::Google => [],
+            Cloud::OvhCloud, Cloud::Google, Cloud::Hetzner => [],
         };
     }
 
@@ -133,8 +142,7 @@ final class Shipped
     {
         return match ($cloud) {
             Cloud::OvhCloud => ['Qwen3Guard-Gen-0.6B', 'Qwen3Guard-Gen-8B'],
-            Cloud::Melious => ['qwen3guard-gen-8b'],
-            Cloud::Ionos, Cloud::Google => [],
+            Cloud::Ionos, Cloud::Melious, Cloud::Google, Cloud::Hetzner => [],
         };
     }
 
@@ -168,7 +176,6 @@ final class Shipped
                 'clef' => 'a decision, a classification the package refuses before it is sent',
                 'clef-flash' => 'a decision, a classification the package refuses before it is sent',
                 'qwen3-reranker-4b' => 'reranking'.self::NOT_OFFERED,
-                'qwen3-coder-next' => 'answered every request with `overloaded` on 2026-12-05, at 03:13 and at 05:41 UTC, also when asked again after 30, 60 and 90 seconds; an application that gets an answer from it names it under `sovereign-ai.melious.catalog` with what it can do',
             ],
             Cloud::Google => [
                 'google/gemini-3.6-flash' => "placed at `eu` by Google's documentation, and answered at `eu` with a 404 on 2026-12-05 for a project without access to it; a project with access names it under `sovereign-ai.google.catalog` with its locations",
@@ -184,6 +191,7 @@ final class Shipped
                 'gemini-transcribe-1' => 'speech to text, which Google offers at no endpoint that speaks the API of OpenAI, so the package refuses a transcription for Google before anything is sent',
                 'gemini-transcribe-live-1' => 'speech to text in a live session'.self::NOT_OFFERED,
             ],
+            Cloud::Hetzner => [],
         };
     }
 
@@ -238,7 +246,7 @@ final class Shipped
     /**
      * The models of Melious as its model list described them on the day in MELIOUS_RETRIEVED: a model
      * of the type `chat` with `json_schema` and `function_calling` among its capabilities, and the
-     * models of the type `embeddings`. The model of the type `guardrail` is among guards().
+     * models of the type `embeddings`.
      *
      * @return list<Model>
      */
@@ -263,13 +271,12 @@ final class Shipped
             new Model('gpt-oss-120b', $both, self::MELIOUS),
             new Model('gpt-oss-20b', $both, self::MELIOUS),
             new Model('qwen3-235b-a22b-instruct', $both, self::MELIOUS),
+            new Model('qwen3-coder-next', $both, self::MELIOUS),
             new Model('qwen3.5-122b-a10b', $both, self::MELIOUS),
             new Model('qwen3.5-397b-a17b', $both, self::MELIOUS),
             new Model('qwen3.5-9b', $both, self::MELIOUS),
-            new Model('qwen3.6-27b', $both, self::MELIOUS),
             new Model('qwen3.6-35b-a3b', $both, self::MELIOUS),
             new Model('qwen3.8-27b', $both, self::MELIOUS),
-            new Model('qwen3.8-max', $both, self::MELIOUS),
             new Model('amazon-ergo', $both, self::MELIOUS),
             new Model('apertus-70b', $both, self::MELIOUS),
             new Model('glm-5.3', $both, self::MELIOUS),
@@ -283,13 +290,42 @@ final class Shipped
     }
 
     /**
+     * The models of Hetzner as its documentation described them on the day in HETZNER_RETRIEVED. Its
+     * page on compatibility states tool calls and structured output with `json_schema` for chat
+     * completions and names no model they leave out, so each chat model holds both. `GET /v1/models`
+     * lists four of the models under a second name as well, and the catalog holds both names. The
+     * list also holds `Aleph-Alpha/Kolibri-1`, which the page of models no longer names; the catalog
+     * keeps it while the list does.
+     *
+     * @return list<Model>
+     */
+    private static function hetzner(): array
+    {
+        $both = [Capability::StructuredOutput, Capability::Tools];
+        $embeddings = [Capability::Embeddings];
+
+        return [
+            new Model('zai-org/GLM-5.3', $both, self::HETZNER),
+            new Model('zai-org/GLM-5.3-Flash', $both, self::HETZNER),
+            new Model('Qwen/Qwen4-35B-A3B', $both, self::HETZNER),
+            new Model('Aleph-Alpha/Bienenelfe-1', $both, self::HETZNER),
+            new Model('Aleph-Alpha/Kolibri-1', $both, self::HETZNER),
+            new Model('z-ai/glm-5.3', $both, self::HETZNER),
+            new Model('z-ai/glm-5.3-flash', $both, self::HETZNER),
+            new Model('qwen/qwen4-35b-a3b', $both, self::HETZNER),
+            new Model('BAAI/bge-m3', $embeddings, self::HETZNER),
+            new Model('baai/bge-m3', $embeddings, self::HETZNER),
+        ];
+    }
+
+    /**
      * Each model of Google at the locations where two pages of its documentation agree on the day in
      * GOOGLE_RETRIEVED: "Deployments and endpoints" marks the location as serving the model, and
      * "Data residency" marks its ML processing as staying in the European Union, which that page
      * applies to the `eu` multi-region and to every single region in the Union alike. Gemini 3 and
      * later are served from `eu` only. Four models these pages place in the Union answered a request
-     * of the live suite with a 404 on 2026-12-05, for a project without access to them; they stand in
-     * unusable() with the way an application with access names them.
+     * of the live suite with a 404 on 2026-12-05, for a project without access to them; they are listed
+     * in unusable() with the way an application with access names them.
      *
      * A text model goes by `google/` and its id through the OpenAI-compatible endpoint. Function
      * calling and structured output are marked as supported for the standard regional and the

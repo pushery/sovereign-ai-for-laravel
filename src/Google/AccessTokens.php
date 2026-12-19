@@ -33,12 +33,15 @@ final readonly class AccessTokens
     ) {}
 
     /**
-     * A valid access token of the account.
+     * A valid access token of the account. A request for a new one carries the given request
+     * options, those of the provider the token is for.
+     *
+     * @param  array<string, mixed>  $options
      *
      * @throws InvalidCredentials
      * @throws ConnectionException
      */
-    public function token(ServiceAccount $account): string
+    public function token(ServiceAccount $account, array $options = []): string
     {
         $key = 'sovereign-ai:google-token:'.hash('sha256', $account->email."\0".$account->keyId);
         $held = $this->cache->get($key);
@@ -55,7 +58,8 @@ final readonly class AccessTokens
             }
         }
 
-        $response = Http::asForm()
+        $response = Http::withOptions($options)
+            ->asForm()
             ->acceptJson()
             ->timeout(10)
             ->withoutRedirecting()

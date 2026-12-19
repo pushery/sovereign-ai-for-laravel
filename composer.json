@@ -1,7 +1,7 @@
 {
   "$schema": "https://getcomposer.org/schema.json",
   "name": "pushery/sovereign-ai-for-laravel",
-  "description": "IONOS AI Model Hub, OVHcloud AI Endpoints and Melious as providers for the Laravel AI SDK, held to endpoints in the EU, with a model catalog and token usage.",
+  "description": "IONOS AI Model Hub, OVHcloud AI Endpoints, Melious and the Hetzner Inference API as providers for the Laravel AI SDK, held to endpoints in the EU, with a model catalog and token usage.",
   "keywords": [
     "laravel",
     "ai",
@@ -10,6 +10,7 @@
     "ionos",
     "ovhcloud",
     "melious",
+    "hetzner",
     "eu",
     "sovereign-ai",
     "openai-compatible"
@@ -32,6 +33,7 @@
   "require": {
     "php": "^8.4",
     "ext-json": "*",
+    "guzzlehttp/guzzle": "^7.0 || ^8.0",
     "illuminate/contracts": "^13.0",
     "illuminate/http": "^13.0",
     "illuminate/support": "^13.0",
@@ -55,7 +57,7 @@
     "pestphp/pest-plugin-type-coverage": "^5.1.2",
     "phpstan/phpstan": "^2.3.5",
     "phpstan/phpstan-deprecation-rules": "^2.0.5",
-    "pushery/sqlens-for-laravel": "^0.40.0",
+    "pushery/sqlens-for-laravel": "^0.41.1",
     "rector/rector": "^2.7.0",
     "spaze/phpstan-disallowed-calls": "^4.12",
     "symfony/yaml": "^7.4.17 || ^8.1.5"
@@ -82,7 +84,15 @@
           "laravel/mcp": "The Laravel AI stack is followed release by release.",
           "laravel/ai": "The Laravel AI stack is followed release by release.",
           "laravel/boost": "The Laravel AI stack is followed release by release.",
-          "laravel/roster": "laravel/boost requires releases of it that are younger than the cooldown."
+          "laravel/roster": "laravel/boost requires releases of it that are younger than the cooldown.",
+          "symfony/error-handler": "The security advisories of 2026-12-16 cover every release before the fixes that appeared that day, which stay inside the cooldown until 2026-12-23.",
+          "symfony/http-foundation": "The security advisories of 2026-12-16 cover every release before the fixes that appeared that day, which stay inside the cooldown until 2026-12-23.",
+          "symfony/http-kernel": "The security advisories of 2026-12-16 cover every release before the fixes that appeared that day, which stay inside the cooldown until 2026-12-23.",
+          "symfony/mailer": "The security advisories of 2026-12-16 cover every release before the fixes that appeared that day, which stay inside the cooldown until 2026-12-23.",
+          "symfony/mime": "The security advisories of 2026-12-16 cover every release before the fixes that appeared that day, which stay inside the cooldown until 2026-12-23.",
+          "symfony/routing": "The security advisories of 2026-12-16 cover every release before the fixes that appeared that day, which stay inside the cooldown until 2026-12-23.",
+          "guzzlehttp/guzzle": "The security advisory of 2026-12-17 covers every release before the fixes that appeared that day, which stay inside the cooldown until 2026-12-24.",
+          "guzzlehttp/psr7": "guzzlehttp/guzzle 7.19.1 and 8.8.1 require releases of it that are younger than the cooldown."
         }
       }
     }

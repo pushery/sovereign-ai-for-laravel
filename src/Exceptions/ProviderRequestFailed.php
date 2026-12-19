@@ -57,7 +57,8 @@ final class ProviderRequestFailed extends AiException
      * What the cloud wrote about the error, in the first of the shapes the clouds use that the
      * response has: the OpenAI shape `error.message`, a `detail`, a top-level `message`, the IONOS
      * shape `messages[0].message`, or the list of one error that the OpenAI-compatible endpoint of
-     * Google answers with, `[0].error.message`.
+     * Google answers with, `[0].error.message`. A body that is neither JSON nor markup is the message
+     * itself, as Hetzner writes a rejected key, an unknown model or a path it does not serve.
      */
     private static function said(RequestException $exception): string
     {
@@ -69,6 +70,12 @@ final class ProviderRequestFailed extends AiException
             if (is_string($message) && trim($message) !== '') {
                 return sprintf(' The provider said: %s', Str::limit(trim($message), self::MESSAGE_LENGTH));
             }
+        }
+
+        $body = trim($response->body());
+
+        if ($body !== '' && ! json_validate($body) && ! str_starts_with($body, '<')) {
+            return sprintf(' The provider said: %s', Str::limit($body, self::MESSAGE_LENGTH));
         }
 
         return '';
