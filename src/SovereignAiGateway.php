@@ -174,8 +174,8 @@ final class SovereignAiGateway extends OpenAiCompatibleGateway
     }
 
     /**
-     * Google offers no transcription at its OpenAI-compatible endpoint, so a provider of Google
-     * refuses one before anything is sent.
+     * Google and Hetzner offer no transcription at their OpenAI-compatible endpoints, so a provider
+     * of either refuses one before anything is sent.
      *
      * @param  array<string, mixed>  $providerOptions
      */
@@ -189,8 +189,8 @@ final class SovereignAiGateway extends OpenAiCompatibleGateway
         int $timeout = 30,
         array $providerOptions = [],
     ): TranscriptionResponse {
-        if ($provider instanceof SovereignAiProvider && $provider->cloud() === Cloud::Google) {
-            throw UnsupportedCapability::transcription(Cloud::Google);
+        if ($provider instanceof SovereignAiProvider && in_array($provider->cloud(), [Cloud::Google, Cloud::Hetzner], true)) {
+            throw UnsupportedCapability::transcription($provider->cloud());
         }
 
         return parent::generateTranscription($provider, $model, $audio, $language, $diarize, $timeout, $providerOptions);

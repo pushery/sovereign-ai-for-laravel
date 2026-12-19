@@ -20,6 +20,7 @@ enum Cloud: string
     case OvhCloud = 'ovhcloud';
     case Google = 'google';
     case Melious = 'melious';
+    case Hetzner = 'hetzner';
 
     /**
      * The name the cloud goes by in a message.
@@ -31,6 +32,7 @@ enum Cloud: string
             self::OvhCloud => 'OVHcloud AI Endpoints',
             self::Google => 'Google Cloud (Gemini Enterprise Agent Platform)',
             self::Melious => 'Melious',
+            self::Hetzner => 'Hetzner Inference API',
         };
     }
 
@@ -50,6 +52,7 @@ enum Cloud: string
             self::OvhCloud => ['https://oai.endpoints.kepler.ai.cloud.ovh.net/v1'],
             self::Google => array_map(static fn (Location $location): string => 'https://'.$location->host(), Location::cases()),
             self::Melious => ['https://api.melious.ai/v1'],
+            self::Hetzner => ['https://inference.hetzner.com/v1'],
         };
     }
 

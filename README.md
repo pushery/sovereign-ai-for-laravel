@@ -17,7 +17,7 @@
 [![PHPStan: level 10](https://img.shields.io/badge/PHPStan-10-blue.svg)](https://phpstan.org)
 [![Code style: Pint](https://img.shields.io/badge/code%20style-pint-orange.svg)](https://laravel.com/docs/pint)
 
-IONOS AI Model Hub, OVHcloud AI Endpoints and Melious as providers for the Laravel AI SDK, held to endpoints in the EU, with a model catalog and token usage.
+IONOS AI Model Hub, OVHcloud AI Endpoints, Melious and the Hetzner Inference API as providers for the Laravel AI SDK, held to endpoints in the EU, with a model catalog and token usage.
 
 ## Documentation
 
@@ -52,6 +52,7 @@ the clouds you use into `.env`:
 SOVEREIGN_AI_IONOS_KEY=
 SOVEREIGN_AI_OVHCLOUD_KEY=
 SOVEREIGN_AI_MELIOUS_KEY=
+SOVEREIGN_AI_HETZNER_KEY=
 ```
 
 ## Configuration
@@ -63,13 +64,15 @@ php artisan vendor:publish --tag=sovereign-ai-config
 ```
 
 This writes `config/sovereign-ai.php`, where every option is documented inline: which clouds
-are registered, the endpoint and the default models of each, and models to add to the catalog.
+are registered, the endpoint and the default models of each, models to add to the catalog, and
+request options that a middleware of the application reads from every request.
 The package ships no migrations, routes or views.
 
 ## Usage
 
-The package registers three providers of the Laravel AI SDK, `ionos` (IONOS AI Model Hub),
-`ovhcloud` (OVHcloud AI Endpoints) and `melious` (Melious). Every agent can use them:
+The package registers four providers of the Laravel AI SDK, `ionos` (IONOS AI Model Hub),
+`ovhcloud` (OVHcloud AI Endpoints), `melious` (Melious) and `hetzner` (Hetzner Inference API).
+Every agent can use them:
 
 ```php
 use function Laravel\Ai\agent;
@@ -81,21 +84,25 @@ $response->usage->inputTokens;
 ```
 
 Each request goes only to an endpoint the package lists for its cloud,
-`https://openai.inference.de-txl.ionos.com/v1`, `https://oai.endpoints.kepler.ai.cloud.ovh.net/v1`
-and `https://api.melious.ai/v1`; any other URL stops the boot. A request with a JSON schema, tools or embeddings is refused before
+`https://openai.inference.de-txl.ionos.com/v1`, `https://oai.endpoints.kepler.ai.cloud.ovh.net/v1`,
+`https://api.melious.ai/v1` and `https://inference.hetzner.com/v1`; any other URL stops the boot. A request with a JSON schema, tools or embeddings is refused before
 it is sent when the catalog does not list that capability for its model, and an error from a cloud
 names the provider and the cause. The
 [documentation](https://docs.pushery.com/sovereign-ai-for-laravel/) covers the model catalog,
 the errors, the token usage, the configuration, and what the clouds state about data processing
 and training.
 
-The catalog holds the models Melious listed on 2026-12-15, and no default model of Melious ships:
+The catalog holds the models Melious listed on 2026-12-19, and no default model of Melious ships:
 set `SOVEREIGN_AI_MELIOUS_MODEL` and `SOVEREIGN_AI_MELIOUS_EMBEDDINGS_MODEL`. A model Melious lists
 only later goes under `sovereign-ai.melious.catalog` with its capabilities before you ask it for
 structured output, tools or embeddings. A request that switches on a tool of the Melious
 platform, such as `web-search`, is refused before it is sent.
 
-Google Cloud, through Gemini Enterprise Agent Platform, is a fourth provider, `google`, for an
+Hetzner runs its models on its own servers in Germany and Finland. The default models are
+`zai-org/GLM-5.3-Flash` and `BAAI/bge-m3`, and a token at its monthly spending limit ends in the
+`InsufficientCreditsException` that `laravel/ai` fails over on, without being sent again.
+
+Google Cloud, through Gemini Enterprise Agent Platform, is a fifth provider, `google`, for an
 application that adds it to `sovereign-ai.providers.register` with a project, a location in the
 European Union and the key file of a service account. Its requests go only to Google's endpoints
 in the Union, and a model at a location where Google does not keep its processing there is

@@ -28,8 +28,8 @@ final class UnsupportedCapability extends AiException
 
     /**
      * No cloud gets a classification: `laravel/ai` sends one to the `decisions` endpoint of OpenAI,
-     * which IONOS does not serve, and the package sends no request to the decision models OVHcloud
-     * and Melious list.
+     * which IONOS and Hetzner do not serve, and the package sends no request to the decision models
+     * OVHcloud and Melious list.
      */
     public static function classification(Cloud $cloud): self
     {

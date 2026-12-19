@@ -13,6 +13,7 @@ use Laravel\Ai\Providers\OpenAiCompatibleProvider;
 use Override;
 use Pushery\SovereignAi\Exceptions\EndpointNotAllowed;
 use Pushery\SovereignAi\Exceptions\InvalidCredentials;
+use Pushery\SovereignAi\Exceptions\InvalidRequestOptions;
 use Pushery\SovereignAi\Exceptions\UnsupportedCapability;
 use Pushery\SovereignAi\Google\AccessTokens;
 use Pushery\SovereignAi\Google\Location;
@@ -63,11 +64,13 @@ final class SovereignAiProvider extends OpenAiCompatibleProvider
 
     /**
      * A provider of Google answers with an access token of its service account, which every request
-     * carries as its bearer token, as a key does for the other clouds.
+     * carries as its bearer token, as a key does for the other clouds. The request for a new token
+     * carries the request options of the provider's entry, as every request of the provider does.
      *
      * @return array<string, mixed>
      *
      * @throws InvalidCredentials
+     * @throws InvalidRequestOptions
      */
     #[Override]
     public function providerCredentials(): array
@@ -78,7 +81,10 @@ final class SovereignAiProvider extends OpenAiCompatibleProvider
 
         $tokens = $this->tokens ?? throw InvalidCredentials::file($this->config['credentials'] ?? null);
 
-        return ['key' => $tokens->token(ServiceAccount::fromFile($this->config['credentials'] ?? null))];
+        return ['key' => $tokens->token(
+            ServiceAccount::fromFile($this->config['credentials'] ?? null),
+            ProviderOptions::of($this->name(), $this->config['options'] ?? null),
+        )];
     }
 
     #[Override]

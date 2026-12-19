@@ -4,6 +4,33 @@ All notable changes to `pushery/sovereign-ai-for-laravel` are documented here. T
 
 A release carries only the sections that have an entry, in this order: `### ⚠️ Breaking`, `### ✨ Added`, `### 🔧 Changed`, `### ⚡ Performance`, `### 🐛 Fixed`, `### 🔒 Security`, `### 🧹 Deprecated`, `### 🗑️ Removed` and `### 📚 Documentation`.
 
+## [0.6.0] - 2026-12-19
+
+### ✨ Added
+
+- **The Hetzner Inference API as a provider, registered by default as `hetzner`.** Hetzner runs the models on its own servers in Germany and Finland, and the package sends only to its one endpoint, `https://inference.hetzner.com/v1`; any other URL stops the boot, the base URL of its Anthropic-compatible endpoint included. Put the inference token into `SOVEREIGN_AI_HETZNER_KEY`. The default models are `zai-org/GLM-5.3-Flash` for text and `BAAI/bge-m3` for embeddings, and the catalog holds the six models Hetzner's model list names, `zai-org/GLM-5.3`, `zai-org/GLM-5.3-Flash`, `Qwen/Qwen4-35B-A3B`, `Aleph-Alpha/Bienenelfe-1`, `Aleph-Alpha/Kolibri-1` and `BAAI/bge-m3`, under both names the list gives four of them. A token at its monthly spending limit answers with a 429 that the package ends in the `InsufficientCreditsException` of `laravel/ai`, which is not sent again and moves an agent with more than one provider on to the next, and a throttle stays a rate limit. A transcription to Hetzner is refused before it is sent. The documentation names what Hetzner states about processing, training and retention, and the reasoning levels of its models.
+
+  **Upgrade:** an application with an entry named `hetzner` of its own in `config/ai.php` removes `hetzner` from `sovereign-ai.providers.register`, since the name belongs to the package while it registers the cloud.
+
+- **`qwen3-coder-next` of Melious is back in the catalog, with structured output and tools.** On 2026-12-05 it answered every request with `overloaded`, so 0.4.0 took it out of the catalog. It answers text, an answer against a JSON schema and a tool call again, and Melious states `json_schema` and `function_calling` for it in its model list. An entry for it under `sovereign-ai.melious.catalog`, which 0.4.0 suggested for an application that got an answer from it, can go: the catalog holds the same capabilities.
+
+- **Request options per provider, for a middleware of the application to read.** Every request of a provider carries the options under `sovereign-ai.<cloud>.options`, or under `options` in its entry of `config/ai.php`, the request for a token of Google included, and a middleware registered with `Http::globalMiddleware()` reads them from the options of the request. The client sends none of them, so a name such as `purpose` tells the application what a request is for without reaching the cloud, as a header would. A name the HTTP client reads itself, such as `proxy`, `verify`, `allow_redirects`, `timeout` or `curl`, stops the boot with `InvalidRequestOptions`, because it could change where a request goes, what it sends or how its answer is read, and so does a value without a name; an entry that gains such an option after the boot is refused before its request is sent.
+
+### 🔧 Changed
+
+- **The catalog of Melious follows its model list of 2026-12-19.** Melious no longer lists `qwen3.6-27b`, `qwen3.8-max`, the guardrail model `qwen3guard-gen-8b` and the speech model `whisper-large-v3-turbo`, and it answered a request to `qwen3.6-27b`, `qwen3.8-max` and `whisper-large-v3-turbo` with a 404. They leave the catalog, `Shipped::transcription()` and `Shipped::guards()`, so a request with a schema, tools or embeddings to one of them is refused before it is sent, as for any model the catalog does not know. The README, the Boost skill, the comment of the config file and the documentation give 2026-12-19 as the day the catalog read the models of Melious.
+
+  **Upgrade:** an application that names `qwen3.6-27b` or `qwen3.8-max` as its model of Melious moves to another model Melious lists, such as `qwen3.8-27b`.
+
+- **`guzzlehttp/guzzle` is a requirement of the package, at `^7.0 || ^8.0`.** The refusal of an option the HTTP client reads itself takes the names of those options from the `RequestOptions` class of Guzzle, so the package declares Guzzle instead of relying on Laravel to install it. Every release of Laravel 13 requires Guzzle already, so an application installs nothing new.
+- **An error written as plain text names that text as the cloud's message.** `ProviderRequestFailed` quoted the message of an error in JSON and nothing of a body in plain text, which is how Hetzner answers a rejected token, an unknown model or a path it does not serve. It now ends with `The provider said:` and that text, cut after 300 characters, at every cloud; a body of markup or JSON without a message adds nothing, as before.
+
+### 📚 Documentation
+
+- **The data processing agreement of Hetzner is created in its customer account.** Hetzner's page on data protection, read again on 2026-12-19, says a customer creates and downloads it there; the documentation had said Hetzner sent one by mail on request.
+- **The model catalog says which name the page of limits of Hetzner gives Qwen4 35B.** It writes `Qwen/Qwen4-35B-A3B-FP8`, and the window it names there is the one of `Qwen/Qwen4-35B-A3B`, the name of the model in the API.
+- **The model catalog says where Melious states the capabilities and the maximum output of its models.** Its model list gives the `_meta` of each model without an API key as well, and the hub states a maximum output for `deepseek-v4.1-flash-1017`, `deepseek-v4.1-flash-1214` and `amazon-ergo`, where the page named only the first.
+
 ## [0.5.0] - 2026-12-15
 
 ### 🔧 Changed
@@ -100,7 +127,8 @@ A release carries only the sections that have an entry, in this order: `### ⚠�
 - **The tokens of a streamed answer.** A stream carries the input and output tokens of its cloud once it has ended, because the package asks both clouds for them with `stream_options`, which `laravel/ai` sends to an OpenAI-compatible provider only where its configuration names them.
 - **A classification refused before it is sent.** Neither cloud offers one: IONOS serves no route for it, and OVHcloud serves the route for none of its models. A classification on `ionos` or `ovhcloud` ends in `UnsupportedCapability`, with a model as without one, and nothing is sent.
 
-[Unreleased]: https://github.com/pushery/sovereign-ai-for-laravel/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/pushery/sovereign-ai-for-laravel/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/pushery/sovereign-ai-for-laravel/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/pushery/sovereign-ai-for-laravel/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/pushery/sovereign-ai-for-laravel/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/pushery/sovereign-ai-for-laravel/compare/v0.2.0...v0.3.0

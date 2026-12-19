@@ -9,8 +9,9 @@ return [
     | Sovereign AI for Laravel
     |--------------------------------------------------------------------------
     |
-    | IONOS AI Model Hub, OVHcloud AI Endpoints, Melious and the endpoints of
-    | Google Cloud in the European Union as providers of the Laravel AI SDK.
+    | IONOS AI Model Hub, OVHcloud AI Endpoints, Melious, the Hetzner Inference
+    | API and the endpoints of Google Cloud in the European Union as providers
+    | of the Laravel AI SDK.
     | Published to config/sovereign-ai.php with
     | `php artisan vendor:publish --tag=sovereign-ai-config`.
     |
@@ -28,7 +29,7 @@ return [
         | name free, and adds `google` to send to Google Cloud. A name this
         | package does not know stops the boot.
         */
-        'register' => ['ionos', 'ovhcloud', 'melious'],
+        'register' => ['ionos', 'ovhcloud', 'melious', 'hetzner'],
 
         /*
         | A request that needs structured output, tool calls or embeddings from a
@@ -83,6 +84,17 @@ return [
         |     'vendor/model' => ['structured_output', 'tools'],
         */
         'catalog' => [],
+
+        /*
+        | Request options of the application's own, which every request to
+        | this cloud carries for a middleware of the application to read, such
+        | as the purpose of the request. The client sends none of them. A name
+        | the HTTP client reads itself, such as proxy, verify or timeout, stops
+        | the boot.
+        |
+        |     'purpose' => 'assistance',
+        */
+        'options' => [],
     ],
 
     /*
@@ -107,6 +119,11 @@ return [
         | today, in the same form as for IONOS above.
         */
         'catalog' => [],
+
+        /*
+        | Request options of the application's own, as for IONOS above.
+        */
+        'options' => [],
     ],
 
     /*
@@ -146,6 +163,12 @@ return [
         |     'google/gemini-x' => ['structured_output', 'tools', 'eu'],
         */
         'catalog' => [],
+
+        /*
+        | Request options of the application's own, as for IONOS above. The
+        | request for a token of the service account carries them as well.
+        */
+        'options' => [],
     ],
 
     /*
@@ -154,7 +177,7 @@ return [
     | Union. The key is an API key of a Melious account with that agreement
     | in place. The URL must be the endpoint the package allows for Melious;
     | any other value stops the boot. The catalog holds the models Melious
-    | listed on 2026-12-15, and the package names no default model for it:
+    | listed on 2026-12-19, and the package names no default model for it:
     | name the default models here or the model in the agent. A tool of the
     | Melious platform, such as web-search, is refused before the request is
     | sent.
@@ -180,6 +203,43 @@ return [
         | the entry of the model without the suffix unless it has one of its own.
         */
         'catalog' => [],
+
+        /*
+        | Request options of the application's own, as for IONOS above.
+        */
+        'options' => [],
+    ],
+
+    /*
+    | Hetzner Inference API, served from the servers of Hetzner in Germany and
+    | Finland. The key is an inference token from the Hetzner Console, which
+    | carries a monthly spending limit of its own. A request at that limit is
+    | not retried, and an agent with more than one provider moves on to the
+    | next. The URL must be the endpoint the package allows for Hetzner; any
+    | other value stops the boot.
+    */
+    'hetzner' => [
+        'key' => env('SOVEREIGN_AI_HETZNER_KEY'),
+        'url' => 'https://inference.hetzner.com/v1',
+        'models' => [
+            'text' => [
+                'default' => 'zai-org/GLM-5.3-Flash',
+            ],
+            'embeddings' => [
+                'default' => 'BAAI/bge-m3',
+            ],
+        ],
+
+        /*
+        | Models the catalog does not name, or names with less than they can do
+        | today, in the same form as for IONOS above.
+        */
+        'catalog' => [],
+
+        /*
+        | Request options of the application's own, as for IONOS above.
+        */
+        'options' => [],
     ],
 
 ];
