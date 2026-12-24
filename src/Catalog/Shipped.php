@@ -9,9 +9,10 @@ use Pushery\SovereignAi\Google\Location;
 
 /**
  * The models the package knows, as the clouds' own documentation described them on the day in
- * RETRIEVED, OVHCLOUD_RETRIEVED, MELIOUS_RETRIEVED, GOOGLE_RETRIEVED and HETZNER_RETRIEVED. A
- * capability is listed only where that documentation states it for the model, and is left out
- * where a request against the cloud's API showed the model not doing what it states.
+ * RETRIEVED, OVHCLOUD_RETRIEVED, MELIOUS_RETRIEVED, GOOGLE_RETRIEVED and HETZNER_RETRIEVED, and
+ * for images on the day in IMAGE_INPUT_RETRIEVED. A capability is listed only where that
+ * documentation states it for the model, and is left out where a request against the cloud's API
+ * showed the model not doing what it states.
  *
  * IONOS states tool calls on each model page and structured output for no model in general ("Which
  * formats a model supports is model-specific"); its only example of a JSON schema is the one on the
@@ -25,8 +26,12 @@ use Pushery\SovereignAi\Google\Location;
  * an empty object.
  * Melious lists its models on a public hub and states `json_schema` in the `_meta` of its model
  * list. Hetzner states tool calls and structured output for its chat completions and names no
- * model they leave out. IONOS removes `sentence-transformers/paraphrase-multilingual-mpnet-base-v2`
- * on 2026-11-30, with `BAAI/bge-m3` as its successor, so it is left out.
+ * model they leave out.
+ *
+ * Each cloud says in a place of its own which models take an image: IONOS under "Modalities" on each
+ * model page, OVHcloud in `input_modality` of its catalog API, Melious in `input_modalities` of its
+ * model list, Hetzner with the task "Vision" on its page of models, and Google under "Modalities" on
+ * the page of each model.
  *
  * Beside the catalog, transcription() names the speech models of each cloud, imageReaders() the
  * models that write out the text of an image, guards() the guardrail models, and unusable() the
@@ -49,17 +54,22 @@ final class Shipped
      * The day the list of the models IONOS serves was read again, beside the capabilities of
      * RETRIEVED. Its speech, reranking and image models come from that reading.
      */
-    public const string IONOS_LIST_RETRIEVED = '2026-12-01';
+    public const string IONOS_LIST_RETRIEVED = '2026-12-24';
 
     /**
      * The day the model list of Melious was read, with the `_meta` of each model.
      */
-    public const string MELIOUS_RETRIEVED = '2026-12-19';
+    public const string MELIOUS_RETRIEVED = '2026-12-24';
 
     /**
      * The day the documentation behind the models of Hetzner was read.
      */
     public const string HETZNER_RETRIEVED = '2026-12-18';
+
+    /**
+     * The day each cloud's own statement was read on which of its models take an image.
+     */
+    public const string IMAGE_INPUT_RETRIEVED = '2026-12-24';
 
     private const string IONOS = 'https://docs.ionos.com/cloud/ai/ai-model-hub/models/';
 
@@ -107,15 +117,15 @@ final class Shipped
         return match ($cloud) {
             Cloud::Ionos => ['openai/whisper-large-v3'],
             Cloud::OvhCloud => ['whisper-large-v3', 'whisper-large-v3-turbo'],
-            Cloud::Melious => ['faster-whisper-large-v3', 'whisper-large-v3'],
+            Cloud::Melious => ['faster-whisper-large-v3', 'whisper-large-v3', 'whisper-large-v3-turbo'],
             Cloud::Google, Cloud::Hetzner => [],
         };
     }
 
     /**
      * The models of a cloud that write out the text of an image, and answer a prompt only with an
-     * image beside it. The package sends a prompt with an image attachment to them as to any text
-     * model, so a request without one reaches the cloud and is answered with its error.
+     * image beside it. The catalog lets a prompt with an image through to them, and a prompt without
+     * one reaches the cloud and is answered with its error.
      * `unlimited-ocr-2` of Melious writes the text out for the prompt `Free OCR.`, block by block
      * with its place on the page. `lightonai/LightOnOCR-2-1B` of IONOS reads the image alone: IONOS
      * says a text in the message does not condition its output.
@@ -157,8 +167,6 @@ final class Shipped
             Cloud::Ionos => [
                 'Qwen/Qwen3-VL-Reranker-8B' => 'reranking'.self::NOT_OFFERED,
                 'black-forest-labs/FLUX.2-klein-4B' => 'image generation'.self::NOT_OFFERED,
-                'black-forest-labs/FLUX.1-schnell' => 'image generation'.self::NOT_OFFERED.', retired by IONOS on 2026-11-30',
-                'sentence-transformers/paraphrase-multilingual-mpnet-base-v2' => 'retired by IONOS on 2026-11-30 with `BAAI/bge-m3` as its successor, so the catalog leaves it out',
             ],
             Cloud::OvhCloud => [
                 'Olala-v1.0-translate' => 'a translation that needs a `source_language` field of its own, which a request of laravel/ai does not send',
@@ -201,14 +209,15 @@ final class Shipped
     private static function ionos(): array
     {
         $tools = [Capability::Tools];
+        $toolsAndImages = [Capability::Tools, Capability::ImageInput];
 
         return [
             new Model('meta-llama/Llama-3.3-70B-Instruct', [Capability::StructuredOutput, Capability::Tools], self::IONOS.'llms/meta-llama-3-3-70b'),
-            new Model('mistralai/Mistral-Small-24B-Instruct', $tools, self::IONOS.'llms/mistral-small-24b'),
+            new Model('mistralai/Mistral-Small-24B-Instruct', $toolsAndImages, self::IONOS.'llms/mistral-small-24b'),
             new Model('openai/gpt-oss-120b', $tools, self::IONOS.'llms/openai-gpt-oss-120b'),
-            new Model('Qwen/Qwen3.5-9B', $tools, self::IONOS.'llms/qwen3-5-9b'),
-            new Model('Qwen/Qwen3.5-397B-A17B', $tools, self::IONOS.'llms/qwen3-5-397b'),
-            new Model('Qwen/Qwen3.8-27B', $tools, self::IONOS.'llms/qwen3-8-27b'),
+            new Model('Qwen/Qwen3.5-9B', $toolsAndImages, self::IONOS.'llms/qwen3-5-9b'),
+            new Model('Qwen/Qwen3.5-397B-A17B', $toolsAndImages, self::IONOS.'llms/qwen3-5-397b'),
+            new Model('Qwen/Qwen3.8-27B', $toolsAndImages, self::IONOS.'llms/qwen3-8-27b'),
             new Model('Qwen/Qwen3-Coder-Next', $tools, self::IONOS.'coding-models/qwen3-coder-next-80b'),
             new Model('BAAI/bge-m3', [Capability::Embeddings], self::IONOS.'embedding-models/bge-m3'),
             new Model('Qwen/Qwen3-VL-Embedding-8B', [Capability::Embeddings], self::IONOS.'embedding-models/qwen3-vl-embedding-8b'),
@@ -221,21 +230,23 @@ final class Shipped
     private static function ovhCloud(): array
     {
         $both = [Capability::StructuredOutput, Capability::Tools];
+        $all = [Capability::StructuredOutput, Capability::Tools, Capability::ImageInput];
+        $toolsAndImages = [Capability::Tools, Capability::ImageInput];
 
         return [
             new Model('gpt-oss-120b', $both, self::OVHCLOUD),
             new Model('gpt-oss-20b', $both, self::OVHCLOUD),
-            new Model('Mistral-Small-3.2-24B-Instruct-2506', $both, self::OVHCLOUD),
-            new Model('Qwen3.5-397B-A17B', $both, self::OVHCLOUD),
-            new Model('Qwen3.5-9B', [Capability::Tools], self::OVHCLOUD),
-            new Model('Qwen3.8-27B', $both, self::OVHCLOUD),
+            new Model('Mistral-Small-3.2-24B-Instruct-2506', $all, self::OVHCLOUD),
+            new Model('Qwen3.5-397B-A17B', $all, self::OVHCLOUD),
+            new Model('Qwen3.5-9B', $toolsAndImages, self::OVHCLOUD),
+            new Model('Qwen3.8-27B', $all, self::OVHCLOUD),
             new Model('qwen3.6-35b-a3b', [Capability::Tools], self::OVHCLOUD),
-            new Model('qwen3-vl-30b-a3b', [Capability::Tools], self::OVHCLOUD),
-            new Model('DeepSeek-V4.1-Flash-1017', $both, self::OVHCLOUD),
+            new Model('qwen3-vl-30b-a3b', $toolsAndImages, self::OVHCLOUD),
+            new Model('DeepSeek-V4.1-Flash-1017', $all, self::OVHCLOUD),
             new Model('gemma-4-26b-a4b', $both, self::OVHCLOUD),
             new Model('laguna-xs-2.1', $both, self::OVHCLOUD),
             new Model('nemotron3-nano-30b', $both, self::OVHCLOUD),
-            new Model('nemotron3-omni-30b', $both, self::OVHCLOUD),
+            new Model('nemotron3-omni-30b', $all, self::OVHCLOUD),
             new Model('Olala-v1.0-mini-7A1B', $both, self::OVHCLOUD),
             new Model('Olala-v1.0-summarise', [Capability::StructuredOutput], self::OVHCLOUD),
             new Model('bge-m3', [Capability::Embeddings], self::OVHCLOUD),
@@ -253,34 +264,35 @@ final class Shipped
     private static function melious(): array
     {
         $both = [Capability::StructuredOutput, Capability::Tools];
+        $all = [Capability::StructuredOutput, Capability::Tools, Capability::ImageInput];
         $embeddings = [Capability::Embeddings];
 
         return [
             new Model('deepseek-v4-flash-0731', $both, self::MELIOUS),
-            new Model('deepseek-v4.1-flash', $both, self::MELIOUS),
-            new Model('deepseek-v4.1-flash-1017', $both, self::MELIOUS),
-            new Model('deepseek-v4.1-flash-1214', $both, self::MELIOUS),
-            new Model('gemma-4-26b-a4b', $both, self::MELIOUS),
-            new Model('gemma-4-31b', $both, self::MELIOUS),
+            new Model('deepseek-v4.1-flash', $all, self::MELIOUS),
+            new Model('deepseek-v4.1-flash-1017', $all, self::MELIOUS),
+            new Model('deepseek-v4.1-flash-1214', $all, self::MELIOUS),
+            new Model('gemma-4-26b-a4b', $all, self::MELIOUS),
+            new Model('gemma-4-31b', $all, self::MELIOUS),
             new Model('llama-3.3-70b-instruct', $both, self::MELIOUS),
-            new Model('mistral-small-3.2-24b-instruct', $both, self::MELIOUS),
-            new Model('mistral-small-4-119b-instruct', $both, self::MELIOUS),
-            new Model('kimi-k2.6', $both, self::MELIOUS),
-            new Model('kimi-k2.7-code', $both, self::MELIOUS),
-            new Model('kimi-k3.1-pro', $both, self::MELIOUS),
+            new Model('mistral-small-3.2-24b-instruct', $all, self::MELIOUS),
+            new Model('mistral-small-4-119b-instruct', $all, self::MELIOUS),
+            new Model('kimi-k2.6', $all, self::MELIOUS),
+            new Model('kimi-k2.7-code', $all, self::MELIOUS),
+            new Model('kimi-k3.1-pro', $all, self::MELIOUS),
             new Model('gpt-oss-120b', $both, self::MELIOUS),
             new Model('gpt-oss-20b', $both, self::MELIOUS),
             new Model('qwen3-235b-a22b-instruct', $both, self::MELIOUS),
             new Model('qwen3-coder-next', $both, self::MELIOUS),
-            new Model('qwen3.5-122b-a10b', $both, self::MELIOUS),
-            new Model('qwen3.5-397b-a17b', $both, self::MELIOUS),
-            new Model('qwen3.5-9b', $both, self::MELIOUS),
-            new Model('qwen3.6-35b-a3b', $both, self::MELIOUS),
-            new Model('qwen3.8-27b', $both, self::MELIOUS),
-            new Model('amazon-ergo', $both, self::MELIOUS),
+            new Model('qwen3.5-122b-a10b', $all, self::MELIOUS),
+            new Model('qwen3.5-397b-a17b', $all, self::MELIOUS),
+            new Model('qwen3.5-9b', $all, self::MELIOUS),
+            new Model('qwen3.6-27b', $all, self::MELIOUS),
+            new Model('qwen3.6-35b-a3b', $all, self::MELIOUS),
+            new Model('qwen3.8-27b', $all, self::MELIOUS),
             new Model('apertus-70b', $both, self::MELIOUS),
             new Model('glm-5.3', $both, self::MELIOUS),
-            new Model('glm-5.3-flash', $both, self::MELIOUS),
+            new Model('glm-5.3-flash', $all, self::MELIOUS),
             new Model('bge-m3', $embeddings, self::MELIOUS),
             new Model('bge-multilingual-gemma2', $embeddings, self::MELIOUS),
             new Model('multilingual-e5-large', $embeddings, self::MELIOUS),
@@ -302,17 +314,18 @@ final class Shipped
     private static function hetzner(): array
     {
         $both = [Capability::StructuredOutput, Capability::Tools];
+        $all = [Capability::StructuredOutput, Capability::Tools, Capability::ImageInput];
         $embeddings = [Capability::Embeddings];
 
         return [
             new Model('zai-org/GLM-5.3', $both, self::HETZNER),
-            new Model('zai-org/GLM-5.3-Flash', $both, self::HETZNER),
-            new Model('Qwen/Qwen4-35B-A3B', $both, self::HETZNER),
+            new Model('zai-org/GLM-5.3-Flash', $all, self::HETZNER),
+            new Model('Qwen/Qwen4-35B-A3B', $all, self::HETZNER),
             new Model('Aleph-Alpha/Bienenelfe-1', $both, self::HETZNER),
             new Model('Aleph-Alpha/Kolibri-1', $both, self::HETZNER),
             new Model('z-ai/glm-5.3', $both, self::HETZNER),
-            new Model('z-ai/glm-5.3-flash', $both, self::HETZNER),
-            new Model('qwen/qwen4-35b-a3b', $both, self::HETZNER),
+            new Model('z-ai/glm-5.3-flash', $all, self::HETZNER),
+            new Model('qwen/qwen4-35b-a3b', $all, self::HETZNER),
             new Model('BAAI/bge-m3', $embeddings, self::HETZNER),
             new Model('baai/bge-m3', $embeddings, self::HETZNER),
         ];
@@ -323,34 +336,37 @@ final class Shipped
      * GOOGLE_RETRIEVED: "Deployments and endpoints" marks the location as serving the model, and
      * "Data residency" marks its ML processing as staying in the European Union, which that page
      * applies to the `eu` multi-region and to every single region in the Union alike. Gemini 3 and
-     * later are served from `eu` only. Four models these pages place in the Union answered a request
-     * of the live suite with a 404 on 2026-12-05, for a project without access to them; they are listed
-     * in unusable() with the way an application with access names them.
+     * later are served from `eu` only, `google/gemini-3.5-flash` from Frankfurt as well. Four models
+     * these pages place in the Union answered a request of the live suite with a 404 on 2026-12-05, for
+     * a project without access to them; they are listed in unusable() with the way an application with
+     * access names them.
      *
      * A text model goes by `google/` and its id through the OpenAI-compatible endpoint. Function
-     * calling and structured output are marked as supported for the standard regional and the
-     * jurisdictional endpoints in "Supported capabilities"; grounding with Google Search and the RAG
-     * Engine are not, and no request of this package asks for either.
+     * calling, structured output and chat completions are marked as supported for the standard
+     * regional and the jurisdictional endpoints in "Supported capabilities". That page has no line
+     * for images, which count here as a part of the chat completion that carries them. Grounding with
+     * Google Search and the RAG Engine are marked as not supported, and no request of this package asks
+     * for either.
      *
      * @return list<Model>
      */
     private static function google(): array
     {
-        $both = [Capability::StructuredOutput, Capability::Tools];
+        $all = [Capability::StructuredOutput, Capability::Tools, Capability::ImageInput];
         $embeddings = [Capability::Embeddings];
         $eu = [Location::Eu];
         $regions = array_values(array_filter(Location::cases(), static fn (Location $location): bool => $location !== Location::Eu));
 
         return [
-            new Model('google/gemini-4-neon', $both, self::GOOGLE, $eu),
-            new Model('google/gemini-4-hydrogen', $both, self::GOOGLE, $eu),
-            new Model('google/gemini-4-carbon', $both, self::GOOGLE, $eu),
-            new Model('google/gemini-4-argon', $both, self::GOOGLE, $eu),
-            new Model('google/gemini-3.8-flash', $both, self::GOOGLE, $eu),
-            new Model('google/gemini-3.7-flash', $both, self::GOOGLE, $eu),
-            new Model('google/gemini-3.5-flash', $both, self::GOOGLE, [Location::Eu, Location::Germany]),
-            new Model('google/gemini-3.5-flash-lite', $both, self::GOOGLE, $eu),
-            new Model('google/gemini-3.1-flash-lite', $both, self::GOOGLE, $eu),
+            new Model('google/gemini-4-neon', $all, self::GOOGLE, $eu),
+            new Model('google/gemini-4-hydrogen', $all, self::GOOGLE, $eu),
+            new Model('google/gemini-4-carbon', $all, self::GOOGLE, $eu),
+            new Model('google/gemini-4-argon', $all, self::GOOGLE, $eu),
+            new Model('google/gemini-3.8-flash', $all, self::GOOGLE, $eu),
+            new Model('google/gemini-3.7-flash', $all, self::GOOGLE, $eu),
+            new Model('google/gemini-3.5-flash', $all, self::GOOGLE, [Location::Eu, Location::Germany]),
+            new Model('google/gemini-3.5-flash-lite', $all, self::GOOGLE, $eu),
+            new Model('google/gemini-3.1-flash-lite', $all, self::GOOGLE, $eu),
             new Model('gemini-embedding-2', $embeddings, self::GOOGLE, $eu),
             new Model('gemini-embedding-001', $embeddings, self::GOOGLE, $regions),
             new Model('text-embedding-005', $embeddings, self::GOOGLE, $regions),

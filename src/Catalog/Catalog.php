@@ -106,15 +106,7 @@ final readonly class Catalog
      */
     public function model(string $id): ?Model
     {
-        if (isset($this->models[$id])) {
-            return $this->models[$id];
-        }
-
-        if ($this->cloud === Cloud::Melious && preg_match('/^(.+):(?:speed|price|eco)$/D', $id, $routed) === 1) {
-            return $this->models[$routed[1]] ?? null;
-        }
-
-        return null;
+        return $this->models[$id] ?? $this->models[$this->withoutRouting($id)] ?? null;
     }
 
     /**
@@ -122,7 +114,8 @@ final readonly class Catalog
      *
      * A model the catalog does not name is refused as well, unless the application switched that
      * off with `sovereign-ai.providers.refuse_unknown_models`: whether it can do what the request
-     * needs is then not known.
+     * needs is then not known. The models of Shipped::imageReaders() stand beside the catalog, and
+     * an image is what they take.
      *
      * @throws UnsupportedCapability
      */
@@ -131,7 +124,9 @@ final readonly class Catalog
         $entry = $this->model($model);
 
         if (! $entry instanceof Model) {
-            if ($this->refusesUnknownModels) {
+            $readsImages = in_array($this->withoutRouting($model), Shipped::imageReaders($this->cloud), true);
+
+            if ($this->refusesUnknownModels && (! $readsImages || $capability !== Capability::ImageInput)) {
                 throw UnsupportedCapability::unknownModel($this->cloud, $model, $capability);
             }
 
@@ -165,5 +160,17 @@ final readonly class Catalog
         if (! $entry->servedAt($location)) {
             throw UnsupportedCapability::location($this->cloud, $entry, $location);
         }
+    }
+
+    /**
+     * The id of a model without the suffix that steers the routing of Melious.
+     */
+    private function withoutRouting(string $id): string
+    {
+        if ($this->cloud === Cloud::Melious && preg_match('/^(.+):(?:speed|price|eco)$/D', $id, $routed) === 1) {
+            return $routed[1];
+        }
+
+        return $id;
     }
 }

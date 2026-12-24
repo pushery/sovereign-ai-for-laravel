@@ -66,10 +66,10 @@ provider, the status and what the cloud said; the list does not fall over on the
 with `model`, or leave it out to use the default model of the provider.
 Embeddings come from `Laravel\Ai\Ai::embeddingProvider('ionos')->embeddings([...])`.
 
-The catalog holds the models Melious listed on 2026-12-19, and no default model of Melious ships:
+The catalog holds the models Melious listed on 2026-12-24, and no default model of Melious ships:
 set `SOVEREIGN_AI_MELIOUS_MODEL` and `SOVEREIGN_AI_MELIOUS_EMBEDDINGS_MODEL`. A model Melious lists
-only later goes under `sovereign-ai.melious.catalog` before it is asked for structured output, tools
-or embeddings. A model named with a routing suffix of Melious (`:speed`, `:price`, `:eco`) is looked
+only later goes under `sovereign-ai.melious.catalog` before it is sent a schema, tools, an image or a
+text to embed. A model named with a routing suffix of Melious (`:speed`, `:price`, `:eco`) is looked
 up without it. A model that reasons before it answers can need more than the 60 seconds a prompt
 gets: give its agent `#[Timeout(180)]` or pass `timeout:` to `prompt()`.
 
@@ -87,13 +87,22 @@ model the catalog places at that location: `google/gemini-3.5-flash` and `gemini
 `eu`, `google/gemini-3.5-flash` at `europe-west3` as well, and `gemini-embedding-001` at a region
 such as `europe-west4`.
 
-Before a request that needs structured output, tools or embeddings, the package checks its model
-against a catalog and throws `Pushery\SovereignAi\Exceptions\UnsupportedCapability` when the
-model lacks the capability. Pick a model the documentation lists with the capability, or name the
-model with its capabilities under `sovereign-ai.ionos.catalog`, `sovereign-ai.ovhcloud.catalog`,
-`sovereign-ai.melious.catalog` or `sovereign-ai.hetzner.catalog` when the application knows it can do more than the catalog says. An entry there is the model id
-with a list of `structured_output`, `tools` and `embeddings`; an entry the package cannot read
-stops the boot with `Pushery\SovereignAi\Exceptions\InvalidCatalog`. A key file of the Google Cloud service account the package cannot read or sign with, a missing extension `openssl` or a token Google refuses throws `Pushery\SovereignAi\Exceptions\InvalidCredentials` before the request is sent.
+Before a request that needs structured output, tools, image input or embeddings, the package checks
+its model against a catalog and throws `Pushery\SovereignAi\Exceptions\UnsupportedCapability` when
+the model lacks the capability. Pick a model the documentation lists with the capability, or name
+the model with its capabilities under `sovereign-ai.ionos.catalog`, `sovereign-ai.ovhcloud.catalog`,
+`sovereign-ai.melious.catalog` or `sovereign-ai.hetzner.catalog` when the application knows it can
+do more than the catalog says. An entry there is the model id with a list of `structured_output`,
+`tools`, `image_input` and `embeddings`, and it replaces the entry of the catalog, so it names every
+capability the model keeps; an entry the package cannot read stops the boot with
+`Pushery\SovereignAi\Exceptions\InvalidCatalog`. A key file of the Google Cloud service account the
+package cannot read or sign with, a missing extension `openssl` or a token Google refuses throws
+`Pushery\SovereignAi\Exceptions\InvalidCredentials` before the request is sent.
+
+An image goes beside a prompt in `attachments`, such as `Image::fromStorage('receipts/2026-114.png')`
+of `Laravel\Ai\Files\Image`, to a model the documentation marks for images. An image earlier in a
+conversation counts for every later prompt of it. The default model of IONOS,
+`meta-llama/Llama-3.3-70B-Instruct`, reads none; `Qwen/Qwen3.8-27B` does.
 
 A middleware of the application reads request options of its own from every request of a provider: name them under `sovereign-ai.<cloud>.options`, such as `'options' => ['purpose' => 'assistance']`. The client sends none of them. A name the HTTP client reads itself, such as `proxy`, `verify` or `timeout`, stops the boot with `Pushery\SovereignAi\Exceptions\InvalidRequestOptions`.
 
