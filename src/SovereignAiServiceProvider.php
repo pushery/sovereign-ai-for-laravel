@@ -12,6 +12,7 @@ use Illuminate\Support\ServiceProvider;
 use Laravel\Ai\AiManager;
 use Laravel\Ai\Events\GeneratingEmbeddings;
 use Laravel\Ai\Events\PromptingAgent;
+use Laravel\Ai\Events\StartingStep;
 use Laravel\Ai\Events\StreamingAgent;
 use Override;
 use Pushery\SovereignAi\Google\AccessTokens;
@@ -62,6 +63,7 @@ final class SovereignAiServiceProvider extends ServiceProvider
         $events = $this->app->make(Dispatcher::class);
         $events->listen(PromptingAgent::class, [CapabilityGuard::class, 'prompting']);
         $events->listen(StreamingAgent::class, [CapabilityGuard::class, 'prompting']);
+        $events->listen(StartingStep::class, [CapabilityGuard::class, 'step']);
         $events->listen(GeneratingEmbeddings::class, [CapabilityGuard::class, 'embedding']);
 
         if ($this->app->runningInConsole()) {

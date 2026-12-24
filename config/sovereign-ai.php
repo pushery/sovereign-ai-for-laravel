@@ -32,11 +32,11 @@ return [
         'register' => ['ionos', 'ovhcloud', 'melious', 'hetzner'],
 
         /*
-        | A request that needs structured output, tool calls or embeddings from a
-        | model the catalog does not name is refused before it is sent, because
-        | whether the model can do it is not known. Set this to false to send such
-        | a request anyway. A model the catalog names without the capability is
-        | refused either way.
+        | A request that needs structured output, tool calls, image input or
+        | embeddings from a model the catalog does not name is refused before it
+        | is sent, because whether the model can do it is not known. Set this to
+        | false to send such a request anyway. A model the catalog names without
+        | the capability is refused either way.
         */
         'refuse_unknown_models' => true,
 
@@ -77,9 +77,10 @@ return [
         /*
         | Models the catalog does not name, or names with less than they can do
         | today, each with the list of its capabilities: structured_output, tools,
-        | embeddings. An entry here replaces the catalog's entry of the same model,
-        | and an entry the package cannot read, such as a capability by another
-        | name, stops the boot.
+        | image_input, embeddings. An entry here replaces the catalog's entry of
+        | the same model, so it names every capability the model keeps, and an
+        | entry the package cannot read, such as a capability by another name,
+        | stops the boot.
         |
         |     'vendor/model' => ['structured_output', 'tools'],
         */
@@ -177,7 +178,7 @@ return [
     | Union. The key is an API key of a Melious account with that agreement
     | in place. The URL must be the endpoint the package allows for Melious;
     | any other value stops the boot. The catalog holds the models Melious
-    | listed on 2026-12-19, and the package names no default model for it:
+    | listed on 2026-12-24, and the package names no default model for it:
     | name the default models here or the model in the agent. A tool of the
     | Melious platform, such as web-search, is refused before the request is
     | sent.

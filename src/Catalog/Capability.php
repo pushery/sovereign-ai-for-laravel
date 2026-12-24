@@ -11,6 +11,7 @@ enum Capability: string
 {
     case StructuredOutput = 'structured_output';
     case Tools = 'tools';
+    case ImageInput = 'image_input';
     case Embeddings = 'embeddings';
 
     /**
@@ -21,6 +22,7 @@ enum Capability: string
         return match ($this) {
             self::StructuredOutput => 'structured output against a JSON schema',
             self::Tools => 'tool calls',
+            self::ImageInput => 'image input',
             self::Embeddings => 'embeddings',
         };
     }

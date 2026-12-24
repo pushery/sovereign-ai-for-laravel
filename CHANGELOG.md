@@ -4,6 +4,31 @@ All notable changes to `pushery/sovereign-ai-for-laravel` are documented here. T
 
 A release carries only the sections that have an entry, in this order: `### ⚠️ Breaking`, `### ✨ Added`, `### 🔧 Changed`, `### ⚡ Performance`, `### 🐛 Fixed`, `### 🔒 Security`, `### 🧹 Deprecated`, `### 🗑️ Removed` and `### 📚 Documentation`.
 
+## [0.7.0] - 2026-12-24
+
+### ⚠️ Breaking
+
+- **An image goes only to a model that is known to read images.** A prompt with an image to any other model is refused with `UnsupportedCapability` before it is sent, and so is a later prompt of a conversation that holds one, since the image goes out with the conversation again. Until now such a request reached the cloud. The models that write out the text of an image, `lightonai/LightOnOCR-2-1B` of IONOS and `unlimited-ocr-2` of Melious, take images as before.
+
+  **Upgrade:** an application that sends images to a model it names under `sovereign-ai.<cloud>.catalog`, or to one the catalog does not name, adds `image_input` to the entry of that model, as in `'Qwen/Qwen3.5-397B-A17B' => ['structured_output', 'tools', 'image_input']`. A `match` over `Pushery\SovereignAi\Catalog\Capability` without a default needs an arm for `Capability::ImageInput`.
+
+### ✨ Added
+
+- **The model catalog names the models that read images.** Each cloud states it for its models, and the catalog holds it as the capability `image_input`, `Capability::ImageInput`: four models of IONOS, seven of OVHcloud, seventeen of Melious, all nine Gemini models and, at Hetzner, GLM 5.3 Flash and Qwen4 35B. The tables of the model catalog have a column for it. `Shipped::IMAGE_INPUT_RETRIEVED` is the day the statements were read.
+
+### 🔧 Changed
+
+- **The catalog of Melious follows its model list of 2026-12-24.** Melious lists `qwen3.6-27b` and the speech model `whisper-large-v3-turbo` again. Both are back, the first in the catalog with structured output and tools, so an agent with a schema or tools can use it without an entry under `sovereign-ai.melious.catalog`, and the second in `Shipped::transcription()`. Melious no longer lists `amazon-ergo`, which leaves the catalog, so a request with structured output or tools to that model is refused before it is sent.
+
+  **Upgrade:** an application that names `amazon-ergo` as its model of Melious moves to another model Melious lists, such as `kimi-k3.1-pro`.
+- **The models IONOS lists were read again on 2026-12-24.** IONOS retired `black-forest-labs/FLUX.1-schnell` and `sentence-transformers/paraphrase-multilingual-mpnet-base-v2` on 2026-11-30, and its list no longer names them. The page of the model catalog and `Shipped::unusable()`, which name what a cloud lists beside the catalog, leave them out as well. The catalog held neither.
+
+### 🐛 Fixed
+
+- **A step that a middleware sends to another model is held to the catalog.** The middleware of an agent runs before each step of its run and can name another model than the prompt does, and only the model of the prompt was checked. So a step could reach a model of Google that the catalog does not place at the location of the provider, and an agent with a schema a model without structured output. Both end in an `UnsupportedCapability` now, before the step is sent, and an image is held to the model of the step as well. Tools are still held to the model of the prompt.
+
+  **Upgrade:** an application whose middleware names a model the catalog does not place at the location of its Google provider names one that it does, or adds the model with its locations and every capability it keeps under `sovereign-ai.google.catalog`. One whose middleware sends a step with a schema to a model the catalog holds without structured output, or does not name, uses a model that has it, or adds the model under `sovereign-ai.<cloud>.catalog` with `structured_output` and every other capability it keeps.
+
 ## [0.6.0] - 2026-12-19
 
 ### ✨ Added
@@ -127,7 +152,8 @@ A release carries only the sections that have an entry, in this order: `### ⚠�
 - **The tokens of a streamed answer.** A stream carries the input and output tokens of its cloud once it has ended, because the package asks both clouds for them with `stream_options`, which `laravel/ai` sends to an OpenAI-compatible provider only where its configuration names them.
 - **A classification refused before it is sent.** Neither cloud offers one: IONOS serves no route for it, and OVHcloud serves the route for none of its models. A classification on `ionos` or `ovhcloud` ends in `UnsupportedCapability`, with a model as without one, and nothing is sent.
 
-[Unreleased]: https://github.com/pushery/sovereign-ai-for-laravel/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/pushery/sovereign-ai-for-laravel/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/pushery/sovereign-ai-for-laravel/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/pushery/sovereign-ai-for-laravel/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/pushery/sovereign-ai-for-laravel/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/pushery/sovereign-ai-for-laravel/compare/v0.3.0...v0.4.0
