@@ -10,9 +10,9 @@ use Pushery\SovereignAi\Google\Location;
 /**
  * The models the package knows, as the clouds' own documentation described them on the day in
  * RETRIEVED, OVHCLOUD_RETRIEVED, MELIOUS_RETRIEVED, GOOGLE_RETRIEVED and HETZNER_RETRIEVED, and
- * for images on the day in IMAGE_INPUT_RETRIEVED. A capability is listed only where that
- * documentation states it for the model, and is left out where a request against the cloud's API
- * showed the model not doing what it states.
+ * for images on the day in IMAGE_INPUT_RETRIEVED, for Melious on the day in MELIOUS_RETRIEVED. A
+ * capability is listed only where that documentation states it for the model, and is left out where
+ * a request against the cloud's API showed the model not doing what it states.
  *
  * IONOS states tool calls on each model page and structured output for no model in general ("Which
  * formats a model supports is model-specific"); its only example of a JSON schema is the one on the
@@ -59,7 +59,7 @@ final class Shipped
     /**
      * The day the model list of Melious was read, with the `_meta` of each model.
      */
-    public const string MELIOUS_RETRIEVED = '2026-12-24';
+    public const string MELIOUS_RETRIEVED = '2026-12-29';
 
     /**
      * The day the documentation behind the models of Hetzner was read.
@@ -67,7 +67,8 @@ final class Shipped
     public const string HETZNER_RETRIEVED = '2026-12-18';
 
     /**
-     * The day each cloud's own statement was read on which of its models take an image.
+     * The day each cloud's own statement was read on which of its models take an image, for every
+     * cloud but Melious. Melious has its own day, MELIOUS_RETRIEVED, the day its model list was read.
      */
     public const string IMAGE_INPUT_RETRIEVED = '2026-12-24';
 
@@ -293,6 +294,7 @@ final class Shipped
             new Model('apertus-70b', $both, self::MELIOUS),
             new Model('glm-5.3', $both, self::MELIOUS),
             new Model('glm-5.3-flash', $all, self::MELIOUS),
+            new Model('glm-5.4', $all, self::MELIOUS),
             new Model('bge-m3', $embeddings, self::MELIOUS),
             new Model('bge-multilingual-gemma2', $embeddings, self::MELIOUS),
             new Model('multilingual-e5-large', $embeddings, self::MELIOUS),

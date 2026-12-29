@@ -93,7 +93,7 @@ and the cause. The
 the errors, the token usage, the configuration, and what the clouds state about data processing
 and training.
 
-The catalog holds the models Melious listed on 2026-12-24, and no default model of Melious ships:
+The catalog holds the models Melious listed on 2026-12-29, and no default model of Melious ships:
 set `SOVEREIGN_AI_MELIOUS_MODEL` and `SOVEREIGN_AI_MELIOUS_EMBEDDINGS_MODEL`. A model Melious lists
 only later goes under `sovereign-ai.melious.catalog` with its capabilities before you send it a
 schema, tools, an image or a text to embed. A request that switches on a tool of the Melious

@@ -12,6 +12,7 @@ use Laravel\Ai\Providers\Provider;
 use Laravel\Ai\Responses\Data\ToolCall;
 use Override;
 use Pushery\SovereignAi\Cloud;
+use Pushery\SovereignAi\Exceptions\UnsupportedCapability;
 use Pushery\SovereignAi\SovereignAiProvider;
 
 /**
@@ -97,10 +98,14 @@ trait CarriesThoughtSignatures
     }
 
     /**
+     * The body of a request, which HoldsRequests holds to the model it was built for.
+     *
      * @param  array<array-key, mixed>  $messages
      * @param  array<array-key, mixed>  $tools
      * @param  array<array-key, mixed>|null  $schema
      * @return array<array-key, mixed>
+     *
+     * @throws UnsupportedCapability
      */
     #[Override]
     protected function buildStepBody(
@@ -116,10 +121,14 @@ trait CarriesThoughtSignatures
         $this->buildsForGoogle = $provider instanceof SovereignAiProvider && $provider->cloud() === Cloud::Google;
 
         try {
-            return parent::buildStepBody($provider, $model, $instructions, $messages, $tools, $schema, $options, $stepContext);
+            $body = parent::buildStepBody($provider, $model, $instructions, $messages, $tools, $schema, $options, $stepContext);
         } finally {
             $this->buildsForGoogle = false;
         }
+
+        self::holdToTheModel($provider, $model, $body);
+
+        return $body;
     }
 
     /**

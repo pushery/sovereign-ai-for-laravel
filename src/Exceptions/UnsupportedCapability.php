@@ -74,6 +74,19 @@ final class UnsupportedCapability extends AiException
     }
 
     /**
+     * The provider options of an agent name a model the catalog was not asked about.
+     */
+    public static function anotherModel(Cloud $cloud, string $model, string $named): self
+    {
+        return new self(sprintf(
+            'The provider options of the agent name the model [%s], where the request to %s was checked for [%s], so it was not sent. Take it out of the options and name it in the attribute #[Model] of the agent or as `model` of the prompt, and in a list of providers behind each of them.',
+            $named,
+            $cloud->label(),
+            $model,
+        ));
+    }
+
+    /**
      * A tool of the Melious platform searches or fetches the open web through services of its own.
      */
     public static function platformTool(Cloud $cloud, string $tool): self
