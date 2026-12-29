@@ -4,6 +4,18 @@ All notable changes to `pushery/sovereign-ai-for-laravel` are documented here. T
 
 A release carries only the sections that have an entry, in this order: `### ⚠️ Breaking`, `### ✨ Added`, `### 🔧 Changed`, `### ⚡ Performance`, `### 🐛 Fixed`, `### 🔒 Security`, `### 🧹 Deprecated`, `### 🗑️ Removed` and `### 📚 Documentation`.
 
+## [0.8.0] - 2026-12-29
+
+### 🔧 Changed
+
+- **The catalog of Melious follows its model list of 2026-12-29.** Melious lists `glm-5.4`, and the catalog holds it with structured output, tools and image input. An agent with a schema, tools or an image can use it without an entry under `sovereign-ai.melious.catalog`.
+
+### 🐛 Fixed
+
+- **A request goes to no other model than the one it was checked for.** An agent can hand `laravel/ai` provider options of its own (`Laravel\Ai\Contracts\HasProviderOptions`), and a `model` among them replaced the model the catalog had been asked about: at Google one that the catalog does not place at the configured location, anywhere one without the capability the request needs. Such a request is refused with `UnsupportedCapability` before it is sent, a streamed one as well.
+
+  **Upgrade:** a model named in the provider options moves out of them, into the attribute `#[Model]` or into `model` of the prompt. For a list of providers `laravel/ai` reads neither of them. Name the model with each provider there: `provider: ['ionos' => 'openai/gpt-oss-120b', 'ovhcloud' => 'gpt-oss-120b']`.
+
 ## [0.7.0] - 2026-12-24
 
 ### ⚠️ Breaking
@@ -152,7 +164,8 @@ A release carries only the sections that have an entry, in this order: `### ⚠�
 - **The tokens of a streamed answer.** A stream carries the input and output tokens of its cloud once it has ended, because the package asks both clouds for them with `stream_options`, which `laravel/ai` sends to an OpenAI-compatible provider only where its configuration names them.
 - **A classification refused before it is sent.** Neither cloud offers one: IONOS serves no route for it, and OVHcloud serves the route for none of its models. A classification on `ionos` or `ovhcloud` ends in `UnsupportedCapability`, with a model as without one, and nothing is sent.
 
-[Unreleased]: https://github.com/pushery/sovereign-ai-for-laravel/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/pushery/sovereign-ai-for-laravel/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/pushery/sovereign-ai-for-laravel/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/pushery/sovereign-ai-for-laravel/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/pushery/sovereign-ai-for-laravel/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/pushery/sovereign-ai-for-laravel/compare/v0.4.0...v0.5.0

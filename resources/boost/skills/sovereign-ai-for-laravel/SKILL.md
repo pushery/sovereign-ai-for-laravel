@@ -66,7 +66,7 @@ provider, the status and what the cloud said; the list does not fall over on the
 with `model`, or leave it out to use the default model of the provider.
 Embeddings come from `Laravel\Ai\Ai::embeddingProvider('ionos')->embeddings([...])`.
 
-The catalog holds the models Melious listed on 2026-12-24, and no default model of Melious ships:
+The catalog holds the models Melious listed on 2026-12-29, and no default model of Melious ships:
 set `SOVEREIGN_AI_MELIOUS_MODEL` and `SOVEREIGN_AI_MELIOUS_EMBEDDINGS_MODEL`. A model Melious lists
 only later goes under `sovereign-ai.melious.catalog` before it is sent a schema, tools, an image or a
 text to embed. A model named with a routing suffix of Melious (`:speed`, `:price`, `:eco`) is looked
@@ -89,7 +89,11 @@ such as `europe-west4`.
 
 Before a request that needs structured output, tools, image input or embeddings, the package checks
 its model against a catalog and throws `Pushery\SovereignAi\Exceptions\UnsupportedCapability` when
-the model lacks the capability. Pick a model the documentation lists with the capability, or name
+the model lacks the capability. An agent whose provider options name another `model` than the prompt
+is refused the same way, so take the model out of the options and name it in the attribute
+`#[Model]` or as `model` of the prompt. For a list of providers `laravel/ai` reads neither, so
+put the model behind each provider: `provider: ['ionos' => 'openai/gpt-oss-120b', 'ovhcloud' =>
+'gpt-oss-120b']`. Pick a model the documentation lists with the capability, or name
 the model with its capabilities under `sovereign-ai.ionos.catalog`, `sovereign-ai.ovhcloud.catalog`,
 `sovereign-ai.melious.catalog` or `sovereign-ai.hetzner.catalog` when the application knows it can
 do more than the catalog says. An entry there is the model id with a list of `structured_output`,

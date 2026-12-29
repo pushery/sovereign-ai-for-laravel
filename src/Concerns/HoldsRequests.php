@@ -109,6 +109,24 @@ trait HoldsRequests
     }
 
     /**
+     * Refuse a request whose body names another model than the one it was built for, which is the one
+     * the catalog was asked about. `laravel/ai` merges the provider options of an agent into the body
+     * last, so a `model` among them would replace it.
+     *
+     * @param  array<array-key, mixed>  $body
+     *
+     * @throws UnsupportedCapability
+     */
+    private static function holdToTheModel(Provider $provider, string $model, array $body): void
+    {
+        $named = $body['model'] ?? null;
+
+        if ($provider instanceof SovereignAiProvider && $named !== $model) {
+            throw UnsupportedCapability::anotherModel($provider->cloud(), $model, is_string($named) ? $named : get_debug_type($named));
+        }
+    }
+
+    /**
      * Refuse a request to Melious that switches on a tool of the Melious platform: a slug in
      * `tools`, such as web-search or scrape-url, or `web_search_options`. Such a tool searches or
      * fetches the open web through services of its own, and the answer carries what it found. Only
