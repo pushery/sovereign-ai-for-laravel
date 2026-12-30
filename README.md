@@ -107,7 +107,7 @@ Google Cloud, through Gemini Enterprise Agent Platform, is a fifth provider, `go
 application that adds it to `sovereign-ai.providers.register` with a project, a location in the
 European Union and the key file of a service account. Its requests go only to Google's endpoints
 in the Union, and a model at a location where Google does not keep its processing there is
-refused before anything is sent.
+refused before anything is sent. It also generates images, with `Image::of(...)->generate('google')`.
 
 ## Testing
 

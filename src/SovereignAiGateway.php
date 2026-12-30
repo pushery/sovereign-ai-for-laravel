@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace Pushery\SovereignAi;
 
+use Illuminate\Http\UploadedFile;
 use Laravel\Ai\Contracts\Files\TranscribableAudio;
+use Laravel\Ai\Contracts\Gateway\ImageGateway;
 use Laravel\Ai\Contracts\Providers\EmbeddingProvider;
+use Laravel\Ai\Contracts\Providers\ImageProvider;
 use Laravel\Ai\Contracts\Providers\TranscriptionProvider;
 use Laravel\Ai\Exceptions\AiException;
+use Laravel\Ai\Files\Image;
 use Laravel\Ai\Gateway\OpenAiCompatible\OpenAiCompatibleGateway;
 use Laravel\Ai\Responses\Data\Meta;
 use Laravel\Ai\Responses\Data\Usage;
@@ -18,17 +22,19 @@ use Pushery\SovereignAi\Concerns\CarriesThoughtSignatures;
 use Pushery\SovereignAi\Concerns\HoldsRequests;
 use Pushery\SovereignAi\Exceptions\EndpointNotAllowed;
 use Pushery\SovereignAi\Exceptions\UnsupportedCapability;
+use Pushery\SovereignAi\Google\ImageRequests;
 use Pushery\SovereignAi\Google\Location;
+use Pushery\SovereignAi\Google\SizedImageResponse;
 
 /**
  * `laravel/ai`'s OpenAI-compatible gateway for text, streamed text, embeddings and transcription,
  * with the checks of HoldsRequests around every request, and the thought signature of a tool call
  * carried back to Google by CarriesThoughtSignatures.
  *
- * Google answers no embeddings at its OpenAI-compatible endpoint, so a provider of Google asks
- * its own API for them, at the location and in the project its URL names.
+ * Google answers neither embeddings nor images at its OpenAI-compatible endpoint, so a provider of
+ * Google asks its own API for them, at the location and in the project its URL names.
  */
-final class SovereignAiGateway extends OpenAiCompatibleGateway
+final class SovereignAiGateway extends OpenAiCompatibleGateway implements ImageGateway
 {
     use CarriesThoughtSignatures;
     use HoldsRequests;
@@ -47,6 +53,12 @@ final class SovereignAiGateway extends OpenAiCompatibleGateway
      * with a 400, and it embeds every part of one request into a single vector.
      */
     private const array GOOGLE_EMBED_CONTENT = ['gemini-embedding-2'];
+
+    /**
+     * The seconds an image waits where its call names no timeout, as in `laravel/ai`. The timeout of
+     * the provider's entry is for a request `laravel/ai` sends without one, and too short for an image.
+     */
+    private const int IMAGE_TIMEOUT = 120;
 
     /**
      * A provider of Google sends each text to `predict` on the model at its location, with
@@ -171,6 +183,57 @@ final class SovereignAiGateway extends OpenAiCompatibleGateway
         }
 
         return new EmbeddingsResponse($vectors, new Usage($tokens), new Meta($provider->name(), $model));
+    }
+
+    /**
+     * A provider of Google sends an image to `generateContent` on the model at its location. The whole
+     * body stands before the client is asked for, since the client signs in, so an option, a size or
+     * a reference image the package refuses ends the call before a token is fetched.
+     *
+     * @param  array<Image|UploadedFile>  $attachments
+     * @param  array<string, mixed>  $providerOptions  `image_size` names one of the sizes of Google, before the quality
+     *
+     * @throws EndpointNotAllowed
+     * @throws UnsupportedCapability
+     */
+    #[Override]
+    public function generateImage(
+        ImageProvider $provider,
+        string $model,
+        string $prompt,
+        array $attachments = [],
+        ?string $size = null,
+        ?string $quality = null,
+        ?int $timeout = null,
+        array $providerOptions = [],
+    ): SizedImageResponse {
+        if (! $provider instanceof SovereignAiProvider || $provider->cloud() !== Cloud::Google) {
+            throw UnsupportedCapability::images($provider instanceof SovereignAiProvider ? $provider->cloud()->label() : $provider->name());
+        }
+
+        $url = $provider->additionalConfiguration()['url'] ?? null;
+        $place = Location::ofOpenAiUrl($url) ?? throw EndpointNotAllowed::url($provider->name(), Cloud::Google, $url);
+
+        $defaults = $provider->defaultImageOptions($size, $quality);
+        $imageSize = ImageRequests::size($providerOptions, $defaults['image_size']);
+        $body = ImageRequests::body($prompt, $attachments, $imageSize, $defaults['aspect_ratio'], $provider->name());
+        $generate = $place['location']->projectUrl($place['project']).'/publishers/google/models/'.rawurlencode($model).':generateContent';
+
+        $response = $this->withErrorHandling(
+            $provider->name(),
+            fn () => $this->client($provider, $timeout ?? self::IMAGE_TIMEOUT)->post($generate, $body),
+        );
+
+        $answer = new SizedImageResponse(
+            ImageRequests::images($response),
+            ImageRequests::usage($response),
+            new Meta($provider->name(), $model),
+            $imageSize,
+            $defaults['aspect_ratio'],
+        );
+        $answer->withRawResponse($response);
+
+        return $answer;
     }
 
     /**

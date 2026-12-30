@@ -4,6 +4,21 @@ All notable changes to `pushery/sovereign-ai-for-laravel` are documented here. T
 
 A release carries only the sections that have an entry, in this order: `### ⚠️ Breaking`, `### ✨ Added`, `### 🔧 Changed`, `### ⚡ Performance`, `### 🐛 Fixed`, `### 🔒 Security`, `### 🧹 Deprecated`, `### 🗑️ Removed` and `### 📚 Documentation`.
 
+## [0.9.0] - 2026-12-30
+
+### ⚠️ Breaking
+
+- **`Pushery\SovereignAi\Catalog\Capability` has the case `ImageOutput`.** It stands for a model that generates images.
+
+  **Upgrade:** a `match` over `Capability` without a default needs an arm for `Capability::ImageOutput`. Without one, nothing to do.
+
+### ✨ Added
+
+- **Google Cloud generates images in the European Union.** `Image::of(...)->generate('google')` of `laravel/ai` sends a text, with or without reference images, to `gemini-3.1-flash-image` at the location `eu`. `quality()` stands for 1K, 2K or 4K, the provider option `image_size` also takes 512, and `size()` takes an aspect ratio such as `4:1`. The response is a `Pushery\SovereignAi\Google\SizedImageResponse` with the size and the aspect ratio beside the model and the number of images. An answer without an image ends in an `AiException` that names Google's reason. IONOS, OVHcloud, Melious and Hetzner refuse an image request before it is sent.
+
+  **Upgrade:** nothing to do, also with a published `config/sovereign-ai.php`. An application that writes its own `models` under `ai.providers.google` in `config/ai.php` adds `'image' => ['default' => 'gemini-3.1-flash-image']` there, or names the model in the call to `generate()`.
+- **A catalog entry of the application can name `image_output`.** It lets an image request through to a model of Google that the catalog does not list, at the locations the entry names.
+
 ## [0.8.0] - 2026-12-29
 
 ### 🔧 Changed
@@ -164,7 +179,8 @@ A release carries only the sections that have an entry, in this order: `### ⚠�
 - **The tokens of a streamed answer.** A stream carries the input and output tokens of its cloud once it has ended, because the package asks both clouds for them with `stream_options`, which `laravel/ai` sends to an OpenAI-compatible provider only where its configuration names them.
 - **A classification refused before it is sent.** Neither cloud offers one: IONOS serves no route for it, and OVHcloud serves the route for none of its models. A classification on `ionos` or `ovhcloud` ends in `UnsupportedCapability`, with a model as without one, and nothing is sent.
 
-[Unreleased]: https://github.com/pushery/sovereign-ai-for-laravel/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/pushery/sovereign-ai-for-laravel/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/pushery/sovereign-ai-for-laravel/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/pushery/sovereign-ai-for-laravel/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/pushery/sovereign-ai-for-laravel/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/pushery/sovereign-ai-for-laravel/compare/v0.5.0...v0.6.0

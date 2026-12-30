@@ -87,7 +87,14 @@ model the catalog places at that location: `google/gemini-3.5-flash` and `gemini
 `eu`, `google/gemini-3.5-flash` at `europe-west3` as well, and `gemini-embedding-001` at a region
 such as `europe-west4`.
 
-Before a request that needs structured output, tools, image input or embeddings, the package checks
+Images come from Google alone, at `eu`: `Laravel\Ai\Image::of($text)->size('4:1')->quality('medium')->generate('google')`.
+`low` or no quality is 1K, `medium` 2K and `high` 4K, and `->withProviderOptions(['image_size' => '512'])` asks for
+the smallest. There is no 3:1: ask for 4:1 and crop. A reference image goes into `->attachments([...])` from a path,
+a disk, an upload or Base64, never by its URL. The response names `imageSize` and `aspectRatio` beside
+`meta->model` and `count()`, and an answer without an image throws `Laravel\Ai\Exceptions\AiException`. The other clouds refuse an
+image before it is sent.
+
+Before a request that needs structured output, tools, image input, embeddings or an image, the package checks
 its model against a catalog and throws `Pushery\SovereignAi\Exceptions\UnsupportedCapability` when
 the model lacks the capability. An agent whose provider options name another `model` than the prompt
 is refused the same way, so take the model out of the options and name it in the attribute
@@ -97,7 +104,7 @@ put the model behind each provider: `provider: ['ionos' => 'openai/gpt-oss-120b'
 the model with its capabilities under `sovereign-ai.ionos.catalog`, `sovereign-ai.ovhcloud.catalog`,
 `sovereign-ai.melious.catalog` or `sovereign-ai.hetzner.catalog` when the application knows it can
 do more than the catalog says. An entry there is the model id with a list of `structured_output`,
-`tools`, `image_input` and `embeddings`, and it replaces the entry of the catalog, so it names every
+`tools`, `image_input`, `embeddings` and `image_output`, and it replaces the entry of the catalog, so it names every
 capability the model keeps; an entry the package cannot read stops the boot with
 `Pushery\SovereignAi\Exceptions\InvalidCatalog`. A key file of the Google Cloud service account the
 package cannot read or sign with, a missing extension `openssl` or a token Google refuses throws

@@ -33,10 +33,14 @@ return [
 
         /*
         | A request that needs structured output, tool calls, image input or
-        | embeddings from a model the catalog does not name is refused before it
-        | is sent, because whether the model can do it is not known. Set this to
-        | false to send such a request anyway. A model the catalog names without
-        | the capability is refused either way.
+        | embeddings from a model the catalog does not name is refused before
+        | it is sent, because whether the model can do it is not known. Set
+        | this to false to send such a request anyway. A model the catalog
+        | names without the capability is refused either way.
+        | A request to Google for a model the catalog does not name is
+        | refused whatever this says, because the location of such a model
+        | is not known; name it with its locations under `google.catalog` to
+        | send it.
         */
         'refuse_unknown_models' => true,
 
@@ -46,10 +50,10 @@ return [
         | conversation; `laravel/ai` waits 60 there. Every other request carries a
         | timeout of its own, which this does not change: an agent waits 60 seconds
         | unless `#[Timeout]`, a `timeout()` method or `timeout:` on `prompt()`
-        | names another, and embeddings and a transcription wait 30 unless
-        | `timeout:` or `->timeout()` names another. Read typed and held to a
-        | floor of 1, so a value no timeout can use lands on 60 rather than on no
-        | limit.
+        | names another, embeddings and a transcription wait 30 and an image 120
+        | unless `timeout:` or `->timeout()` names another. Read typed and held to
+        | a floor of 1, so a value no timeout can use lands on 60 rather than on
+        | no limit.
         */
         'timeout' => is_numeric($timeout = env('SOVEREIGN_AI_TIMEOUT')) && (int) $timeout >= 1
             ? (int) $timeout
@@ -77,10 +81,11 @@ return [
         /*
         | Models the catalog does not name, or names with less than they can do
         | today, each with the list of its capabilities: structured_output, tools,
-        | image_input, embeddings. An entry here replaces the catalog's entry of
-        | the same model, so it names every capability the model keeps, and an
-        | entry the package cannot read, such as a capability by another name,
-        | stops the boot.
+        | image_input, embeddings, image_output. Only a model of Google
+        | generates images, so image_output counts there alone. An entry here
+        | replaces the catalog's entry of the same model, so it names every
+        | capability the model keeps, and an entry the package cannot read, such
+        | as a capability by another name, stops the boot.
         |
         |     'vendor/model' => ['structured_output', 'tools'],
         */
@@ -153,6 +158,9 @@ return [
             ],
             'embeddings' => [
                 'default' => 'gemini-embedding-2',
+            ],
+            'image' => [
+                'default' => 'gemini-3.1-flash-image',
             ],
         ],
 

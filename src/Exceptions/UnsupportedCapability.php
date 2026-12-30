@@ -61,6 +61,64 @@ final class UnsupportedCapability extends AiException
     }
 
     /**
+     * An image request goes to Google alone.
+     *
+     * @param  string  $provider  the label of the cloud, or the name of a provider of another driver
+     */
+    public static function images(string $provider): self
+    {
+        return new self(sprintf(
+            'The package sends no image request to %s, so the request was not sent. Send it to a provider of %s.',
+            $provider,
+            Cloud::Google->label(),
+        ));
+    }
+
+    /**
+     * A provider option could switch on a tool or a search, for which Google does not say that its
+     * processing stays in the European Union, so the size of the image is the only one that passes.
+     *
+     * @param  int|string  $option  the name of the option, or its position where the options are a list
+     */
+    public static function imageOption(int|string $option): self
+    {
+        return new self(sprintf(
+            'The image request to %s carries the provider option [%s], which the package does not pass on, so it was not sent. The one option it takes is [image_size].',
+            Cloud::Google->label(),
+            $option,
+        ));
+    }
+
+    /**
+     * @param  mixed  $size  the size as the provider options name it, which an application may write as any type
+     * @param  list<string>  $sizes  the sizes Google offers
+     */
+    public static function imageSize(mixed $size, array $sizes): self
+    {
+        return new self(sprintf(
+            'The provider option [image_size] of the image request to %s is [%s], where it takes one of %s, so the request was not sent.',
+            Cloud::Google->label(),
+            is_string($size) || is_int($size) ? $size : get_debug_type($size),
+            implode(', ', $sizes),
+        ));
+    }
+
+    /**
+     * The package fetches no address and hands none to Google, so a reference image travels as the
+     * bytes the application holds.
+     *
+     * @param  string  $reference  the class of the reference image, or the media type of an upload that is no image
+     */
+    public static function referenceImage(string $reference): self
+    {
+        return new self(sprintf(
+            'The image request to %s carries [%s] as a reference image, so it was not sent. A reference image is an image whose bytes the application holds: from a path, a disk, an upload or Base64 data.',
+            Cloud::Google->label(),
+            $reference,
+        ));
+    }
+
+    /**
      * Google does not say that its processing stays in the European Union for what the request
      * carries: grounding with Google Search and other settings of its own travel there.
      */

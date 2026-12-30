@@ -11,6 +11,7 @@ use Laravel\Ai\Contracts\HasSkills;
 use Laravel\Ai\Contracts\HasStructuredOutput;
 use Laravel\Ai\Contracts\HasTools;
 use Laravel\Ai\Events\GeneratingEmbeddings;
+use Laravel\Ai\Events\GeneratingImage;
 use Laravel\Ai\Events\PromptingAgent;
 use Laravel\Ai\Events\StartingStep;
 use Laravel\Ai\Files\Image;
@@ -28,9 +29,9 @@ use Pushery\SovereignAi\Google\Location;
  * model at the location the provider sends to.
  *
  * It listens to the events `laravel/ai` dispatches right before it builds a request: an agent
- * prompted or streamed, each step of its run, and embeddings generated. An exception thrown here
- * ends the call there, and the request it was asked about is not sent. A provider of another driver
- * is left alone.
+ * prompted or streamed, each step of its run, embeddings generated and an image generated. An
+ * exception thrown here ends the call there, and the request it was asked about is not sent. A
+ * provider of another driver is left alone.
  */
 final readonly class CapabilityGuard
 {
@@ -106,6 +107,25 @@ final readonly class CapabilityGuard
 
             $catalog->assertSupports($event->model, Capability::Embeddings);
         }
+    }
+
+    /**
+     * An image goes to Google alone, whatever the catalog of another cloud says of a model.
+     *
+     * @throws EndpointNotAllowed
+     * @throws UnsupportedCapability
+     */
+    public function imaging(GeneratingImage $event): void
+    {
+        if (! $event->provider instanceof SovereignAiProvider) {
+            return;
+        }
+
+        $location = $event->provider->location() ?? throw UnsupportedCapability::images($event->provider->cloud()->label());
+        $catalog = Catalog::for($event->provider->cloud(), $this->config);
+
+        $catalog->assertServedAt($event->model, $location);
+        $catalog->assertSupports($event->model, Capability::ImageOutput);
     }
 
     /**
