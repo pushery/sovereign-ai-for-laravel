@@ -10,9 +10,10 @@ use Pushery\SovereignAi\Google\Location;
 /**
  * The models the package knows, as the clouds' own documentation described them on the day in
  * RETRIEVED, OVHCLOUD_RETRIEVED, MELIOUS_RETRIEVED, GOOGLE_RETRIEVED and HETZNER_RETRIEVED, and
- * for images on the day in IMAGE_INPUT_RETRIEVED, for Melious on the day in MELIOUS_RETRIEVED. A
- * capability is listed only where that documentation states it for the model, and is left out where
- * a request against the cloud's API showed the model not doing what it states.
+ * for images on the day in IMAGE_INPUT_RETRIEVED, for Melious on the day in MELIOUS_RETRIEVED. The
+ * model that generates images was read on the day in IMAGE_OUTPUT_RETRIEVED. A capability is listed
+ * only where that documentation states it for the model, and is left out where a request against the
+ * cloud's API showed the model not doing what it states.
  *
  * IONOS states tool calls on each model page and structured output for no model in general ("Which
  * formats a model supports is model-specific"); its only example of a JSON schema is the one on the
@@ -72,6 +73,11 @@ final class Shipped
      */
     public const string IMAGE_INPUT_RETRIEVED = '2026-12-24';
 
+    /**
+     * The day the page of Google's model that generates images was read.
+     */
+    public const string IMAGE_OUTPUT_RETRIEVED = '2026-12-29';
+
     private const string IONOS = 'https://docs.ionos.com/cloud/ai/ai-model-hub/models/';
 
     private const string OVHCLOUD = 'https://catalog.endpoints.ai.ovh.net/rest/v1/models_v2';
@@ -82,9 +88,15 @@ final class Shipped
 
     /**
      * What laravel/ai offers a provider that speaks the API of OpenAI: text, embeddings, transcription
-     * and classification. A model for anything else answers on a route the package never calls.
+     * and classification. A model for anything else answers on a route the package never calls, but
+     * for the images of Google, which the package asks Google's own API for.
      */
     private const string NOT_OFFERED = ', which laravel/ai does not offer for a provider that speaks the API of OpenAI';
+
+    /**
+     * Why a model of another cloud that generates images gets no request.
+     */
+    private const string IMAGES_AT_GOOGLE_ALONE = 'image generation, which the package offers at Google Cloud alone';
 
     /**
      * The day the documentation behind the models of Google was read.
@@ -92,6 +104,8 @@ final class Shipped
     public const string GOOGLE_RETRIEVED = '2026-11-25';
 
     private const string GOOGLE = 'https://docs.cloud.google.com/gemini-enterprise-agent-platform/resources/locations';
+
+    private const string GOOGLE_IMAGE = 'https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/gemini/3-1-flash-image';
 
     /**
      * @return list<Model>
@@ -167,7 +181,7 @@ final class Shipped
         return match ($cloud) {
             Cloud::Ionos => [
                 'Qwen/Qwen3-VL-Reranker-8B' => 'reranking'.self::NOT_OFFERED,
-                'black-forest-labs/FLUX.2-klein-4B' => 'image generation'.self::NOT_OFFERED,
+                'black-forest-labs/FLUX.2-klein-4B' => self::IMAGES_AT_GOOGLE_ALONE,
             ],
             Cloud::OvhCloud => [
                 'Olala-v1.0-translate' => 'a translation that needs a `source_language` field of its own, which a request of laravel/ai does not send',
@@ -179,9 +193,9 @@ final class Shipped
                 'nvr-tts-it-it' => 'text to speech'.self::NOT_OFFERED,
             ],
             Cloud::Melious => [
-                'flux-2-dev' => 'image generation'.self::NOT_OFFERED,
-                'flux-2-klein-4b' => 'image generation'.self::NOT_OFFERED,
-                'flux-2-klein-9b' => 'image generation'.self::NOT_OFFERED,
+                'flux-2-dev' => self::IMAGES_AT_GOOGLE_ALONE,
+                'flux-2-klein-4b' => self::IMAGES_AT_GOOGLE_ALONE,
+                'flux-2-klein-9b' => self::IMAGES_AT_GOOGLE_ALONE,
                 'clef' => 'a decision, a classification the package refuses before it is sent',
                 'clef-flash' => 'a decision, a classification the package refuses before it is sent',
                 'qwen3-reranker-4b' => 'reranking'.self::NOT_OFFERED,
@@ -191,7 +205,6 @@ final class Shipped
                 'google/gemini-2.5-pro' => "placed at each region but `europe-west3` by Google's documentation, and answered at `europe-west1` with a 404 on 2026-12-05 for a project without access to it; a project with access names it under `sovereign-ai.google.catalog` with its locations",
                 'google/gemini-2.5-flash' => "placed at each of the eight regions by Google's documentation, and answered at `europe-west1` with a 404 on 2026-12-05 for a project without access to it; a project with access names it under `sovereign-ai.google.catalog` with its locations",
                 'google/gemini-2.5-flash-lite' => "placed at each region but `europe-west3` by Google's documentation, and answered at `europe-west1` with a 404 on 2026-12-05 for a project without access to it; a project with access names it under `sovereign-ai.google.catalog` with its locations",
-                'google/gemini-3.1-flash-image' => 'image generation'.self::NOT_OFFERED,
                 'google/gemini-3.8-live' => 'a live session over a stream of audio and video'.self::NOT_OFFERED,
                 'google/gemini-3.8-flash-tts' => 'text to speech'.self::NOT_OFFERED,
                 'google/gemini-3.8-flash-lite-tts' => 'text to speech'.self::NOT_OFFERED,
@@ -350,6 +363,10 @@ final class Shipped
      * Google Search and the RAG Engine are marked as not supported, and no request of this package asks
      * for either.
      *
+     * The embedding models and `gemini-3.1-flash-image` go by their id alone, because the package asks
+     * Google's own API for them, under `publishers/google/models`. The page of `gemini-3.1-flash-image`
+     * names `eu` as the one place in the Union that serves it and processes its requests.
+     *
      * @return list<Model>
      */
     private static function google(): array
@@ -373,6 +390,7 @@ final class Shipped
             new Model('gemini-embedding-001', $embeddings, self::GOOGLE, $regions),
             new Model('text-embedding-005', $embeddings, self::GOOGLE, $regions),
             new Model('text-multilingual-embedding-002', $embeddings, self::GOOGLE, $regions),
+            new Model('gemini-3.1-flash-image', [Capability::ImageOutput], self::GOOGLE_IMAGE, $eu),
         ];
     }
 }

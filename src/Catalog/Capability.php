@@ -13,6 +13,7 @@ enum Capability: string
     case Tools = 'tools';
     case ImageInput = 'image_input';
     case Embeddings = 'embeddings';
+    case ImageOutput = 'image_output';
 
     /**
      * The words a message uses for the capability.
@@ -24,6 +25,7 @@ enum Capability: string
             self::Tools => 'tool calls',
             self::ImageInput => 'image input',
             self::Embeddings => 'embeddings',
+            self::ImageOutput => 'image generation',
         };
     }
 }
